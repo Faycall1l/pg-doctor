@@ -26,6 +26,7 @@ from pgdoctor.agent.grounding import (
     Lexicon,
     aspects_of,
     coverage,
+    definitions,
     gaps,
     schema_summary,
 )
@@ -44,6 +45,7 @@ _PERMALINK_PREFIX = "https://github.com/postgres/postgres/"
 
 class Reason(Enum):
     VERSION_NOT_COVERED = "version_not_covered"
+    UNKNOWN_SUBJECT = "unknown_subject"
     NO_RESULT = "no_result"
     CHANGED_NEAR_VERSION = "changed_near_version"
     QUERY_FAILED = "query_failed"
@@ -100,6 +102,12 @@ class Agent:
                 Reason.VERSION_NOT_COVERED,
                 f"{version} is outside the ingested releases "
                 f"{self._coverage.first}..{self._coverage.last}",
+            )
+        unknown = self._lexicon.unknown_names(question)
+        if unknown:
+            return Abstention(
+                Reason.UNKNOWN_SUBJECT,
+                f"no parameter or condition named {', '.join(unknown)} in the graph",
             )
         bound = self._lexicon.bind(question)
         near = tuple(gaps(self._store, bound, version))
@@ -178,6 +186,18 @@ class Agent:
                     "filter; the subject may not exist at that version." + hints,
                 )
                 continue
+            unbound = sorted(k for k in rows[0] if all(r.get(k) is None for r in rows))
+            if unbound and not attempt.rows:
+                # Keep these rows in case no repair does better.
+                attempt.steps.append(Step(sparql, "unbound", ", ".join(unbound)))
+                attempt.sparql, attempt.rows = admitted.text, rows
+                names = ", ".join(f"?{k}" for k in unbound)
+                _feedback(
+                    messages,
+                    f"{names} is selected but never bound, so it is empty in every row. "
+                    "Bind it in the pattern (for a subject, ?s dcterms:identifier ?id).",
+                )
+                continue
             attempt.steps.append(Step(sparql, "rows", f"{len(rows)} rows"))
             attempt.sparql, attempt.rows = admitted.text, rows
             break
@@ -189,15 +209,16 @@ class Agent:
         numbered = "\n".join(
             f"{i}. {json.dumps(r, ensure_ascii=False)}" for i, r in enumerate(attempt.rows, 1)
         )
-        messages = [
-            Message("system", prompts.ANSWER_SYSTEM),
-            Message(
-                "user",
-                prompts.ANSWER_USER.format(
-                    question=question, version=version, sparql=attempt.sparql, rows=numbered
-                ),
-            ),
-        ]
+        terms = definitions(self._store, (v for r in attempt.rows for v in r.values() if v))
+        glossary = "".join(f"\n- {notation}: {text}" for notation, text in terms) or " none"
+        user = prompts.ANSWER_USER.format(
+            question=question,
+            version=version,
+            sparql=attempt.sparql,
+            rows=numbered,
+            glossary=glossary,
+        )
+        messages = [Message("system", prompts.ANSWER_SYSTEM), Message("user", user)]
         steps = tuple(attempt.steps)
         try:
             reply = parse_json_reply(self._model.complete(messages))

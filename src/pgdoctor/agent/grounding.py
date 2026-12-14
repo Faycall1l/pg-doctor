@@ -12,6 +12,7 @@ identifiers or version boundaries.
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from dataclasses import dataclass
 
 from pgdoctor.core.versions import PgVersion
@@ -24,6 +25,7 @@ __all__ = [
     "Lexicon",
     "aspects_of",
     "coverage",
+    "definitions",
     "gaps",
     "schema_summary",
 ]
@@ -101,6 +103,19 @@ class Lexicon:
                 found[entry.iri] = BoundSubject(entry.identifier, entry.kind, entry.iri, token)
         return list(found.values())
 
+    def unknown_names(self, question: str) -> list[str]:
+        """Names shaped like parameters (lowercase, with an underscore) that match nothing.
+
+        Heuristic H6: such a token names something the graph does not hold, so
+        no query can ground an answer about it.
+        """
+        return sorted(
+            {t for t in _TOKEN_RE.findall(question) if _NAME_RE.match(t)} - set(self._entries)
+        )
+
+
+_NAME_RE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)+$")
+
 
 def aspects_of(store: GraphStore, subject: BoundSubject) -> list[str]:
     """The aspects the graph has statements for, as `pgd:` names (set-valued ones once)."""
@@ -138,6 +153,19 @@ def gaps(store: GraphStore, subjects: list[BoundSubject], version: PgVersion) ->
         }} ORDER BY ?id ?aspect"""
     )
     return [Gap(r["id"] or "", r["aspect"] or "", r["last"] or "", r["next"] or "") for r in rows]
+
+
+def definitions(store: GraphStore, values: Iterable[str]) -> list[tuple[str, str]]:
+    """Ontology definitions of concepts named in `values` (by IRI or notation)."""
+    rows = store.select(
+        _P + "SELECT ?c ?n ?def WHERE { ?c skos:notation ?n ; skos:definition ?def }"
+    )
+    by_key: dict[str, tuple[str, str]] = {}
+    for r in rows:
+        entry = (r["n"] or "", r["def"] or "")
+        by_key[r["c"] or ""] = entry
+        by_key[r["n"] or ""] = entry
+    return sorted({by_key[v] for v in values if v in by_key})
 
 
 def schema_summary(store: GraphStore) -> str:

@@ -35,6 +35,8 @@ history (when was X added, removed or changed) select ?from and ?to instead.
 for each aspect you need.
 - skos:definition exists only for parameter contexts; other concepts have skos:notation only. \
 The general meaning of a SQLSTATE code is its pgd:sectionTitle.
+- When you match a subject by its IRI, also select its identifier \
+(?s dcterms:identifier ?id) so the rows say what they are about.
 - Use the bound subjects given with the question when they fit: use their IRIs as given and \
 only the aspects listed for them. Never invent IRIs.
 
@@ -81,7 +83,14 @@ or, when the rows do not answer the question,
 
 Every claim in the answer must be supported by a cited row. Mention version ranges when the \
 rows give them. Values of compiled-in defaults are C expressions as written in the source; \
-report them as such."""
+report them as such.
+
+How to read the rows: each fact holds over a run of releases, and its source links point to \
+the first and last releases where it was observed, not to the asked version. When the query \
+filters on the version ordinal, every row holds at the asked version even if its sources name \
+other releases. The glossary gives the ontology's definitions of values in the rows (for \
+example parameter contexts, which say whether a change needs a restart); use it to interpret \
+them."""
 
 ANSWER_USER = """Question: {question}
 Version: {version}
@@ -91,4 +100,6 @@ The rows were returned by this query, which says what they are about:
 
 Rows:
 {rows}
+
+Glossary:{glossary}
 """

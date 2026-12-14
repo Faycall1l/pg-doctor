@@ -100,7 +100,7 @@ def test_guard_warns_about_two_aspects_on_one_statement() -> None:
 def test_empty_result_feedback_carries_guard_warnings() -> None:
     bad = "SELECT ?v WHERE { ?st pgd:aspect pgd:context ; pgd:aspect pgd:exists ; pgd:value ?v }"
     model = Scripted({"sparql": bad}, {"sparql": bad})
-    Agent(store(), model, max_repairs=1).ask("work_mem?", v("18.7"))
+    Agent(store(), model, max_repairs=1).ask("wal_keep_size?", v("18.7"))
     assert "separate statement variable" in model.calls[1][-1].content
 
 
@@ -287,7 +287,7 @@ def test_rejected_and_unparsable_replies_are_fed_back() -> None:
 
 def test_repair_budget_exhausted() -> None:
     model = Scripted(*[{"sparql": "SELEC nonsense"}] * 2)
-    result = Agent(store(), model, max_repairs=1).ask("Is work_mem available?", v("18.7"))
+    result = Agent(store(), model, max_repairs=1).ask("Is wal_keep_size available?", v("18.7"))
     assert isinstance(result, Abstention)
     assert result.reason is Reason.QUERY_FAILED
     assert len(result.steps) == 2
@@ -336,3 +336,59 @@ def test_model_abstention_is_reported() -> None:
     assert isinstance(result, Abstention)
     assert result.reason is Reason.NOT_IN_GRAPH
     assert "performance" in result.detail
+
+
+UNBOUND_QUERY = """SELECT ?code ?value ?source WHERE {
+  ?st pgd:about <https://faycall1l.github.io/pg-doctor/id/sqlstate/42P01> ;
+      pgd:aspect pgd:conditionName ; pgd:value ?value ;
+      prov:wasDerivedFrom/pgd:permalink ?source }"""
+
+BOUND_QUERY = """SELECT ?code ?value ?source WHERE {
+  ?s dcterms:identifier ?code . FILTER (?code = "42P01")
+  ?st pgd:about ?s ; pgd:aspect pgd:conditionName ; pgd:value ?value ;
+      prov:wasDerivedFrom/pgd:permalink ?source }"""
+
+
+def test_unbound_columns_are_repaired() -> None:
+    model = Scripted(
+        {"sparql": UNBOUND_QUERY}, {"sparql": BOUND_QUERY}, {"answer": "42P01.", "citations": [1]}
+    )
+    result = Agent(store(), model).ask("Which code is undefined_table?", v("17.2"))
+    assert [s.outcome for s in result.steps] == ["unbound", "rows"]
+    assert "?code is selected but never bound" in model.calls[1][-1].content
+    assert isinstance(result, Answer)
+    assert result.rows[0]["code"] == "42P01"
+
+
+def test_unbound_rows_are_kept_when_repairs_fail() -> None:
+    model = Scripted(
+        {"sparql": UNBOUND_QUERY}, {"sparql": "SELEC broken"}, {"answer": "x", "citations": [1]}
+    )
+    result = Agent(store(), model, max_repairs=1).ask("undefined_table?", v("17.2"))
+    assert isinstance(result, Answer)
+    assert [s.outcome for s in result.steps] == ["unbound", "rejected"]
+
+
+def test_answer_prompt_carries_glossary_of_contexts() -> None:
+    query = """SELECT ?c ?source WHERE { ?p dcterms:identifier "wal_keep_size" .
+      ?st pgd:about ?p ; pgd:aspect pgd:context ; pgd:value ?c ;
+          prov:wasDerivedFrom/pgd:permalink ?source }"""
+    model = Scripted({"sparql": query}, {"answer": "Reload.", "citations": [1]})
+    Agent(store(), model).ask("Does wal_keep_size need a restart?", v("18.7"))
+    answer_prompt = model.calls[1][1].content
+    assert "PGC_SIGHUP: Set in the configuration files" in answer_prompt
+
+
+def test_unknown_names_abstain_without_calling_the_model() -> None:
+    model = Scripted()
+    result = Agent(store(), model).ask("Does bonjour_delay need a restart?", v("17.2"))
+    assert isinstance(result, Abstention)
+    assert result.reason is Reason.UNKNOWN_SUBJECT
+    assert "bonjour_delay" in result.detail
+    assert model.calls == []
+
+
+def test_known_names_and_plain_words_are_not_unknown() -> None:
+    lexicon = Lexicon(store())
+    assert lexicon.unknown_names("Is wal_keep_size or undefined_table relevant here?") == []
+    assert lexicon.unknown_names("pg_stat_activity and WAL_KEEP_SIZE") == ["pg_stat_activity"]
