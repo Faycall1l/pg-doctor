@@ -13,13 +13,13 @@ FIXTURES = Path(__file__).parents[1] / "fixtures" / "postgres"
 
 
 def load(ref: str) -> list[SqlState]:
-    text = (FIXTURES / f"errcodes.{ref}.txt").read_text()
+    text = (FIXTURES / f"errcodes.txt.{ref}").read_text()
     return list(parse_errcodes(text, ref))
 
 
 @pytest.mark.parametrize("ref", ["REL9_6_24", "REL_17_2"])
 def test_real_files_parse_completely(ref: str) -> None:
-    text = (FIXTURES / f"errcodes.{ref}.txt").read_text()
+    text = (FIXTURES / f"errcodes.txt.{ref}").read_text()
     entries = load(ref)
     data_lines = [
         ln for ln in text.splitlines() if ln.strip() and not ln.startswith(("#", "Section:"))
@@ -35,7 +35,7 @@ def test_known_entry_with_provenance() -> None:
     assert e.section.title.startswith("Syntax Error or Access Rule Violation")
     assert e.provenance.ref == "REL_17_2"
     line = (
-        (FIXTURES / "errcodes.REL_17_2.txt").read_text().splitlines()[e.provenance.line_start - 1]
+        (FIXTURES / "errcodes.txt.REL_17_2").read_text().splitlines()[e.provenance.line_start - 1]
     )
     assert "ERRCODE_UNDEFINED_TABLE" in line
 
