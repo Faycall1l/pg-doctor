@@ -51,13 +51,21 @@ TACL 2025).
 
 ## Results
 
-| System | Accuracy (answerable, test) | Selective accuracy | Abstention recall |
-|---|---|---|---|
-| PG-Doctor `3a810ff`, qwen3.5-9b (thinking off) | 0.848 [0.777, 0.911] | 0.960 [0.919, 0.990] | 0.926 [0.815, 1.000] |
+Test split, all systems with qwen3.5-9b (thinking off, temperature 0).
+Value accuracy is the cross-system metric (stated value extracted from each
+answer, compared with gold); grounded accuracy needs graph evidence and is
+defined for PG-Doctor only.
 
-Details, dev tuning history and error analysis: `docs/research/EXPERIMENTS.md`.
-Baselines (model without retrieval, text RAG over the same sources) are not
-run yet.
+| System | Value accuracy | Grounded accuracy | Abstention recall |
+|---|---|---|---|
+| PG-Doctor `3a810ff` | 0.830 [0.759, 0.902] | 0.848 [0.777, 0.911] | 0.926 |
+| Text RAG (BM25, same sources) | 0.643 [0.554, 0.732] | n/a | 0.630 |
+| Version-filtered RAG | 0.580 [0.491, 0.670] | n/a | 0.963 |
+| Closed-book | 0.321 [0.241, 0.411] | n/a | 0.000 |
+
+PG-Doctor vs each baseline: exact McNemar, Holm-corrected p ≤ 0.0011.
+Per-kind results, error analysis and the dev tuning history:
+`docs/research/EXPERIMENTS.md`.
 
 ## Limitations
 

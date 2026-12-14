@@ -24,6 +24,7 @@ __all__ = [
     "Interval",
     "Record",
     "Report",
+    "bootstrap",
     "is_correct",
     "report",
     "value_matches",
@@ -78,7 +79,7 @@ class Interval:
         return f"{self.value:.3f} [{self.low:.3f}, {self.high:.3f}] (n={self.n})"
 
 
-def _bootstrap(flags: Sequence[bool], rng: random.Random) -> Interval:
+def bootstrap(flags: Sequence[bool], rng: random.Random) -> Interval:
     n = len(flags)
     if n == 0:
         return Interval(float("nan"), float("nan"), float("nan"), 0)
@@ -148,7 +149,7 @@ def report(items: Sequence[Item], records: Sequence[Record], seed: int = 0) -> R
     rng = random.Random(seed)
 
     def rate(keep: Callable[[Pair], bool], test: Callable[[Pair], bool]) -> Interval:
-        return _bootstrap([test(p) for p in scored if keep(p)], rng)
+        return bootstrap([test(p) for p in scored if keep(p)], rng)
 
     def answered_answerable(p: Pair) -> bool:
         return _answerable(p) and _answered(p)
