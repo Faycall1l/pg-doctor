@@ -420,3 +420,9 @@ def test_bound_subjects_show_what_they_matched() -> None:
     model = Scripted({"sparql": exists_query("18.7")}, {"answer": "x", "citations": [1]})
     Agent(store(), model).ask("What code is undefined_table?", v("18.7"))
     assert "42P01 (sqlstate, matched from 'undefined_table')" in model.calls[0][1].content
+
+
+def test_answer_glossary_describes_queried_aspects() -> None:
+    model = Scripted({"sparql": exists_query("19.0")}, {"answer": "No.", "citations": [1]})
+    Agent(store(), model).ask("Is wal_keep_segments available?", v("19.0"))
+    assert "pgd:exists: Whether the subject is defined in the release" in model.calls[1][1].content

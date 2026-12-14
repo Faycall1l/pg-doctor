@@ -42,8 +42,8 @@ only the aspects listed for them. Never invent IRIs.
 
 Examples
 Question: Is the parameter wal_keep_segments available in version V?
-{{"sparql": "SELECT ?value ?from ?to ?source WHERE {{ ?p dcterms:identifier \\"wal_keep_segments\\" . \
-?st pgd:about ?p ; pgd:aspect pgd:exists ; pgd:value ?value ; pgd:firstOrdinal ?f ; \
+{{"sparql": "SELECT ?exists ?from ?to ?source WHERE {{ ?p dcterms:identifier \\"wal_keep_segments\\" . \
+?st pgd:about ?p ; pgd:aspect pgd:exists ; pgd:value ?exists ; pgd:firstOrdinal ?f ; \
 pgd:lastOrdinal ?l ; pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ; \
 prov:wasDerivedFrom/pgd:permalink ?source . FILTER (?f <= VERSION_ORDINAL && VERSION_ORDINAL <= ?l) }}"}}
 
@@ -91,9 +91,10 @@ report them as such.
 How to read the rows: each fact holds over a run of releases, and its source links point to \
 the first and last releases where it was observed, not to the asked version. When the query \
 filters on the version ordinal, every row holds at the asked version even if its sources name \
-other releases. The glossary gives the ontology's definitions of values in the rows (for \
-example parameter contexts, which say whether a change needs a restart); use it to interpret \
-them."""
+other releases. The glossary gives the ontology's description of the aspects the query \
+asked for (for example pgd:exists: whether the subject is defined in that release) and of \
+values in the rows (for example parameter contexts, which say whether a change needs a \
+restart); use it to interpret them."""
 
 ANSWER_USER = """Question: {question}
 Version: {version}

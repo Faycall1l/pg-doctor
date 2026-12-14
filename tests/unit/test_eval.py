@@ -9,6 +9,7 @@ from pgdoctor.eval.generate import generate
 from pgdoctor.eval.items import Expect, Item, Kind, load_items, save_items
 from pgdoctor.eval.run import load_records
 from pgdoctor.eval.score import Record, is_correct, report, value_matches
+from pgdoctor.eval.value import strict_accuracy
 
 
 @cache
@@ -156,3 +157,12 @@ def test_query_subjects_count_as_evidence(tmp_path: Path) -> None:
     [rec] = load_records(path)
     assert rec.query_subjects == ("2200D",)
     assert is_correct(item, rec)
+
+
+def test_strict_accuracy_needs_evidence_and_value() -> None:
+    src = ("https://github.com/postgres/postgres/a",)
+    grounded = record(True, src, ("4096",))
+    assert strict_accuracy([ITEM], [grounded], {"default-001": "4096"}).value == 1.0
+    assert strict_accuracy([ITEM], [grounded], {"default-001": "8MB"}).value == 0.0
+    unsupported = record(True, (), ("4096",))
+    assert strict_accuracy([ITEM], [unsupported], {"default-001": "4096"}).value == 0.0

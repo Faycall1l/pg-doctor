@@ -24,6 +24,7 @@ from pgdoctor.agent.grounding import (
     Coverage,
     Gap,
     Lexicon,
+    aspect_notes,
     aspects_of,
     coverage,
     definitions,
@@ -225,7 +226,9 @@ class Agent:
         numbered = "\n".join(
             f"{i}. {json.dumps(r, ensure_ascii=False)}" for i, r in enumerate(attempt.rows, 1)
         )
-        terms = definitions(self._store, (v for r in attempt.rows for v in r.values() if v))
+        terms = aspect_notes(self._store, attempt.sparql) + definitions(
+            self._store, (v for r in attempt.rows for v in r.values() if v)
+        )
         glossary = "".join(f"\n- {notation}: {text}" for notation, text in terms) or " none"
         user = prompts.ANSWER_USER.format(
             question=question,
