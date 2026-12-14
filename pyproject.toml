@@ -6,7 +6,11 @@ readme = "README.md"
 requires-python = ">=3.11"
 license = "MIT"
 authors = [{ name = "Faycal Amrouche" }]
-dependencies = []
+dependencies = [
+    "pyoxigraph>=0.5.14",
+    "pyshacl>=0.40.2",
+    "rdflib>=7.6.0",
+]
 
 [project.optional-dependencies]
 dev = [
@@ -21,6 +25,9 @@ build-backend = "setuptools.build_meta"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"pgdoctor.kg.ontology" = ["*.ttl"]
 
 [tool.ruff]
 line-length = 100

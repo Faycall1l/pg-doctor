@@ -82,6 +82,20 @@ class PgVersion:
         return PgVersion(self.major, 0)
 
     @property
+    def ordinal(self) -> int:
+        """An integer with the same order as versions, for range filters in SPARQL.
+
+        Majors map to a*100+b before 10 (9.6 -> 906) and a*100 from 10 on
+        (17 -> 1700); the minor is added below that: 9.6.24 -> 906024,
+        17.2 -> 1700002. Minors and pre-10 second components stay below
+        1000 and 100, which every release so far does.
+        """
+        if self.minor >= 1000 or (len(self.major) == 2 and self.major[1] >= 100):
+            raise ValueError(f"version {self} does not fit the ordinal encoding")
+        major = self.major[0] * 100 + (self.major[1] if len(self.major) == 2 else 0)
+        return major * 1000 + self.minor
+
+    @property
     def tag(self) -> str:
         """The release tag naming this version in the postgres/postgres repository."""
         if len(self.major) == 1:

@@ -4,28 +4,18 @@ from __future__ import annotations
 
 import subprocess
 from collections.abc import Iterable
-from dataclasses import dataclass
 
+from pgdoctor.core.release import Release
 from pgdoctor.core.versions import PgVersion, VersionSyntaxError
 
 __all__ = [
     "POSTGRES_REPO",
-    "Release",
     "list_releases",
     "parse_ls_remote",
     "select_releases",
 ]
 
 POSTGRES_REPO = "https://github.com/postgres/postgres"
-
-
-@dataclass(frozen=True, slots=True, order=True)
-class Release:
-    """A release tag resolved to the commit it names."""
-
-    version: PgVersion
-    tag: str
-    commit: str
 
 
 def parse_ls_remote(text: str) -> list[Release]:

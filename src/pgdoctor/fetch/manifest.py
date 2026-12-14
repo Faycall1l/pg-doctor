@@ -12,8 +12,8 @@ import json
 from collections.abc import Sequence
 from pathlib import Path
 
+from pgdoctor.core.release import Release
 from pgdoctor.core.versions import PgVersion
-from pgdoctor.fetch.releases import Release
 
 __all__ = ["ManifestError", "load_manifest", "save_manifest"]
 

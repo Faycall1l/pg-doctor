@@ -1,0 +1,76 @@
+@prefix pgd:     <https://faycall1l.github.io/pg-doctor/ns#> .
+@prefix pgds:    <https://faycall1l.github.io/pg-doctor/shapes#> .
+@prefix sh:      <http://www.w3.org/ns/shacl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+
+# Invariants of a built graph. A violation is an ingestion bug, so the build
+# fails on any result.
+
+pgds:Release a sh:NodeShape ;
+    sh:targetClass pgd:Release ;
+    sh:property [ sh:path pgd:version ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                  sh:pattern "^[0-9]+(\\.[0-9]+){1,2}$" ] ;
+    sh:property [ sh:path pgd:majorVersion ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path pgd:versionOrdinal ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path pgd:tag ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^REL_?[0-9]+_[0-9]+(_[0-9]+)?$" ] ;
+    sh:property [ sh:path pgd:commit ; sh:minCount 1 ; sh:maxCount 1 ; sh:pattern "^[0-9a-f]{40}$" ] .
+
+pgds:SourceSpan a sh:NodeShape ;
+    sh:targetClass pgd:SourceSpan ;
+    sh:property [ sh:path pgd:path ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path pgd:inRelease ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pgd:Release ] ;
+    sh:property [ sh:path pgd:permalink ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:anyURI ] ;
+    sh:property [ sh:path pgd:lineStart ; sh:maxCount 1 ; sh:datatype xsd:positiveInteger ] ;
+    sh:property [ sh:path pgd:lineEnd ; sh:maxCount 1 ; sh:datatype xsd:positiveInteger ] ;
+    # Both ends of a line span, or neither.
+    sh:or ( [ sh:property [ sh:path pgd:lineStart ; sh:minCount 1 ] ;
+              sh:property [ sh:path pgd:lineEnd ; sh:minCount 1 ] ]
+            [ sh:property [ sh:path pgd:lineStart ; sh:maxCount 0 ] ;
+              sh:property [ sh:path pgd:lineEnd ; sh:maxCount 0 ] ] ) .
+
+pgds:Subject a sh:NodeShape ;
+    sh:targetClass pgd:ConfigurationParameter, pgd:SqlState ;
+    sh:property [ sh:path dcterms:identifier ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    # Every subject has a presence history.
+    sh:property [ sh:path [ sh:inversePath pgd:about ] ; sh:qualifiedValueShape [ sh:path pgd:aspect ; sh:hasValue pgd:exists ] ;
+                  sh:qualifiedMinCount 1 ] .
+
+pgds:Statement a sh:NodeShape ;
+    sh:targetClass pgd:Statement ;
+    sh:property [ sh:path pgd:about ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pgd:Subject ] ;
+    sh:property [ sh:path pgd:aspect ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pgd:Aspect ] ;
+    sh:property [ sh:path pgd:member ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path pgd:firstObserved ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pgd:Release ] ;
+    sh:property [ sh:path pgd:lastObserved ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pgd:Release ] ;
+    sh:property [ sh:path pgd:previousDifferent ; sh:maxCount 1 ; sh:class pgd:Release ] ;
+    sh:property [ sh:path pgd:nextDifferent ; sh:maxCount 1 ; sh:class pgd:Release ] ;
+    # No provenance, no statement (AGENTS.md).
+    sh:property [ sh:path prov:wasDerivedFrom ; sh:minCount 1 ; sh:class pgd:SourceSpan ] ;
+    # Exactly one way of giving the value.
+    sh:xone ( [ sh:property [ sh:path pgd:value ; sh:minCount 1 ; sh:maxCount 1 ] ]
+              [ sh:property [ sh:path pgd:alternative ; sh:minCount 2 ; sh:class pgd:ConditionalValue ] ]
+              [ sh:property [ sh:path pgd:unset ; sh:minCount 1 ; sh:hasValue true ] ] ) ;
+    # Ordinals mirror the linked releases, so ordering is checked with core
+    # constraints: first <= last, previous < first, next > last.
+    sh:property [ sh:path pgd:firstOrdinal ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                  sh:lessThanOrEquals pgd:lastOrdinal ] ;
+    sh:property [ sh:path pgd:lastOrdinal ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path pgd:previousOrdinal ; sh:maxCount 1 ; sh:datatype xsd:integer ;
+                  sh:lessThan pgd:firstOrdinal ] ;
+    sh:property [ sh:path pgd:nextOrdinal ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path pgd:lastOrdinal ; sh:lessThan pgd:nextOrdinal ] .
+
+pgds:ConditionalValue a sh:NodeShape ;
+    sh:targetClass pgd:ConditionalValue ;
+    sh:property [ sh:path pgd:condition ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path pgd:value ; sh:minCount 1 ; sh:maxCount 1 ] .
+
+pgds:Concept a sh:NodeShape ;
+    sh:targetClass skos:Concept ;
+    sh:property [ sh:path skos:inScheme ; sh:minCount 1 ; sh:class skos:ConceptScheme ] ;
+    sh:property [ sh:path skos:notation ; sh:minCount 1 ; sh:maxCount 1 ] .
+

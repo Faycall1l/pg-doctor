@@ -3,9 +3,9 @@ from pathlib import Path
 
 import pytest
 
+from pgdoctor.core.release import Release
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.fetch.manifest import ManifestError, load_manifest, save_manifest
-from pgdoctor.fetch.releases import Release
 
 RELEASES = [
     Release(PgVersion.parse("9.6.24"), "REL9_6_24", "2" * 40),

@@ -63,3 +63,20 @@ def test_ordering_crosses_the_numbering_change() -> None:
 def test_major_version() -> None:
     assert PgVersion.parse("9.6.24").major_version == PgVersion.parse("9.6")
     assert PgVersion.parse("15.4").major_version == PgVersion.parse("15")
+
+
+def test_ordinal_values() -> None:
+    assert PgVersion.parse("9.6.24").ordinal == 906024
+    assert PgVersion.parse("17.2").ordinal == 1700002
+
+
+def test_ordinal_preserves_order() -> None:
+    ordered = ["9.5.25", "9.6.0", "9.6.24", "10.0", "10.23", "13.1", "17.0", "19.0"]
+    ordinals = [PgVersion.parse(s).ordinal for s in ordered]
+    assert ordinals == sorted(ordinals)
+    assert len(set(ordinals)) == len(ordinals)
+
+
+def test_ordinal_out_of_range() -> None:
+    with pytest.raises(ValueError, match="ordinal"):
+        _ = PgVersion((17,), 1000).ordinal
