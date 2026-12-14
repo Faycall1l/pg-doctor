@@ -49,6 +49,16 @@ the answers given, abstention recall on unanswerable items, and abstention
 precision over all abstentions (separated as recommended by Wen et al.,
 TACL 2025).
 
+## Results
+
+| System | Accuracy (answerable, test) | Selective accuracy | Abstention recall |
+|---|---|---|---|
+| PG-Doctor `3a810ff`, qwen3.5-9b (thinking off) | 0.848 [0.777, 0.911] | 0.960 [0.919, 0.990] | 0.926 [0.815, 1.000] |
+
+Details, dev tuning history and error analysis: `docs/research/EXPERIMENTS.md`.
+Baselines (model without retrieval, text RAG over the same sources) are not
+run yet.
+
 ## Limitations
 
 - Questions are templates (2-3 phrasings per kind). They test grounding,
