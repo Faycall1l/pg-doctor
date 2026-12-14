@@ -36,7 +36,11 @@ files = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q --strict-markers"
+addopts = "-q --strict-markers -m 'not network'"
 markers = [
     "network: needs internet access (skipped in the default run)",
 ]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"

@@ -11,6 +11,7 @@ PKG = Path(__file__).parents[2] / "src" / "pgdoctor"
 ALLOWED = {
     "core": {"core"},
     "sources": {"core", "sources"},
+    "fetch": {"core", "fetch"},
 }
 
 
