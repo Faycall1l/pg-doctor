@@ -13,7 +13,7 @@ import re
 import time
 import urllib.error
 import urllib.request
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol
 
 __all__ = [
@@ -53,17 +53,27 @@ class LlmConfig:
     max_tokens: int = 2048
     timeout: float = 120.0
     json_mode: bool = True
+    # Provider-specific request fields, e.g. {"chat_template_kwargs":
+    # {"enable_thinking": false}} to turn off Qwen3 thinking on vLLM/llama.cpp.
+    extra_body: dict[str, Any] = field(default_factory=dict)
 
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> LlmConfig:
         """Read PGD_LLM_BASE_URL, PGD_LLM_API_KEY, PGD_LLM_MODEL (required) and
-        PGD_LLM_TEMPERATURE, PGD_LLM_MAX_TOKENS, PGD_LLM_TIMEOUT, PGD_LLM_JSON_MODE."""
+        PGD_LLM_TEMPERATURE, PGD_LLM_MAX_TOKENS, PGD_LLM_TIMEOUT, PGD_LLM_JSON_MODE and
+        PGD_LLM_EXTRA_BODY (a JSON object merged into each request)."""
         e = dict(os.environ) if env is None else env
         missing = [
             k for k in ("PGD_LLM_BASE_URL", "PGD_LLM_API_KEY", "PGD_LLM_MODEL") if not e.get(k)
         ]
         if missing:
             raise LlmError(f"set {', '.join(missing)}")
+        try:
+            extra = json.loads(e.get("PGD_LLM_EXTRA_BODY") or "{}")
+        except json.JSONDecodeError as err:
+            raise LlmError(f"PGD_LLM_EXTRA_BODY is not valid JSON: {err}") from None
+        if not isinstance(extra, dict):
+            raise LlmError("PGD_LLM_EXTRA_BODY must be a JSON object")
         return cls(
             base_url=e["PGD_LLM_BASE_URL"].rstrip("/"),
             api_key=e["PGD_LLM_API_KEY"],
@@ -72,6 +82,7 @@ class LlmConfig:
             max_tokens=int(e.get("PGD_LLM_MAX_TOKENS", "2048")),
             timeout=float(e.get("PGD_LLM_TIMEOUT", "120")),
             json_mode=e.get("PGD_LLM_JSON_MODE", "1") not in ("0", "false", "no"),
+            extra_body=extra,
         )
 
 
@@ -91,6 +102,7 @@ class OpenAICompatibleClient:
         }
         if c.json_mode:
             body["response_format"] = {"type": "json_object"}
+        body.update(c.extra_body)
         request = urllib.request.Request(
             f"{c.base_url}/chat/completions",
             data=json.dumps(body).encode(),
