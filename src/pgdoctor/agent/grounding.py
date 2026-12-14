@@ -22,6 +22,7 @@ __all__ = [
     "Coverage",
     "Gap",
     "Lexicon",
+    "aspects_of",
     "coverage",
     "gaps",
     "schema_summary",
@@ -99,6 +100,14 @@ class Lexicon:
             if entry is not None and entry.iri not in found:
                 found[entry.iri] = BoundSubject(entry.identifier, entry.kind, entry.iri, token)
         return list(found.values())
+
+
+def aspects_of(store: GraphStore, subject: BoundSubject) -> list[str]:
+    """The aspects the graph has statements for, as `pgd:` names (set-valued ones once)."""
+    rows = store.select(
+        _P + f"SELECT DISTINCT ?a WHERE {{ ?st pgd:about <{subject.iri}> ; pgd:aspect ?a }}"
+    )
+    return sorted(f"pgd:{_local(r['a'])}" for r in rows)
 
 
 @dataclass(frozen=True, slots=True)

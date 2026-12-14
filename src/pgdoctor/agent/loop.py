@@ -24,6 +24,7 @@ from pgdoctor.agent.grounding import (
     Coverage,
     Gap,
     Lexicon,
+    aspects_of,
     coverage,
     gaps,
     schema_summary,
@@ -113,7 +114,14 @@ class Agent:
         return self._answer(question, version, attempt, near)
 
     def _query(self, question: str, version: PgVersion, bound: list[BoundSubject]) -> _Attempt:
-        listed = ", ".join(f"{b.identifier} ({b.kind})" for b in bound) or "none"
+        listed = (
+            "".join(
+                f"\n- {b.identifier} ({b.kind}) <{b.iri}>; aspects: "
+                + ", ".join(aspects_of(self._store, b))
+                for b in bound
+            )
+            or " none"
+        )
         messages = [
             Message("system", self._system),
             Message(
@@ -163,10 +171,11 @@ class Agent:
                 continue
             if not rows:
                 attempt.steps.append(Step(sparql, "empty", "no rows"))
+                hints = "".join(f"\n- {w}" for w in admitted.warnings)
                 _feedback(
                     messages,
                     "The query returned no rows. Check identifiers, aspects and the version "
-                    "filter; the subject may not exist at that version.",
+                    "filter; the subject may not exist at that version." + hints,
                 )
                 continue
             attempt.steps.append(Step(sparql, "rows", f"{len(rows)} rows"))
@@ -184,7 +193,9 @@ class Agent:
             Message("system", prompts.ANSWER_SYSTEM),
             Message(
                 "user",
-                prompts.ANSWER_USER.format(question=question, version=version, rows=numbered),
+                prompts.ANSWER_USER.format(
+                    question=question, version=version, sparql=attempt.sparql, rows=numbered
+                ),
             ),
         ]
         steps = tuple(attempt.steps)

@@ -31,7 +31,12 @@ Rules
 - Always select ?source (prov:wasDerivedFrom/pgd:permalink) so answers can cite evidence.
 - Filter on the version ordinal for questions about one version; for questions about \
 history (when was X added, removed or changed) select ?from and ?to instead.
-- Use the bound subjects given with the question when they fit; they are exact matches.
+- Each statement node has exactly one pgd:aspect: use a separate variable (?st1, ?st2, ...) \
+for each aspect you need.
+- skos:definition exists only for parameter contexts; other concepts have skos:notation only. \
+The general meaning of a SQLSTATE code is its pgd:sectionTitle.
+- Use the bound subjects given with the question when they fit: use their IRIs as given and \
+only the aspects listed for them. Never invent IRIs.
 
 Examples
 Question: Is the parameter wal_keep_segments available in version V?
@@ -60,7 +65,7 @@ Question: Which SQLSTATE code has the condition name undefined_table?
 
 QUERY_USER = """Question: {question}
 Version: {version} (VERSION_ORDINAL = {ordinal})
-Bound subjects: {bound}
+Bound subjects (exact IRIs, and the only aspects that exist for them):{bound}
 """
 
 QUERY_FEEDBACK = """{problem}
@@ -80,6 +85,9 @@ report them as such."""
 
 ANSWER_USER = """Question: {question}
 Version: {version}
+
+The rows were returned by this query, which says what they are about:
+{sparql}
 
 Rows:
 {rows}
