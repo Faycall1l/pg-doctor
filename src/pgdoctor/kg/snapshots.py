@@ -88,6 +88,7 @@ def sqlstate_entities(records: Iterable[SqlState]) -> dict[str, Entity]:
             "severity": primary.severity.value,
             "condition": primary.condition,
             "section": primary.section.code,
+            "section_title": primary.section.title,
         }
         attributes.update(_members("macro", (r.macro for r in group)))
         out[code] = Entity(attributes, primary.provenance)

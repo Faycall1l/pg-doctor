@@ -202,6 +202,8 @@ pgd:conditionName a pgd:Aspect ; rdfs:label "condition name"@en ;
     rdfs:comment "Name usable in PL/pgSQL exception handlers."@en .
 pgd:sectionClass a pgd:Aspect ; rdfs:label "listed under class"@en ;
     rdfs:comment "SQLSTATE class of the errcodes.txt section the code is listed in. Value: a concept in pgd:SqlStateClasses."@en .
+pgd:sectionTitle a pgd:Aspect ; rdfs:label "class title"@en ;
+    rdfs:comment "Title of the errcodes.txt section the code is listed in, e.g. \"Syntax Error or Access Rule Violation\": the general meaning of the code."@en .
 pgd:macro a pgd:Aspect ; rdfs:label "C macro"@en ;
     rdfs:comment "ERRCODE_* macro names; set-valued, see pgd:member."@en .
 

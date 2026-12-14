@@ -107,6 +107,7 @@ SQLSTATE = SubjectKind(
         "severity": AspectSpec(PGD.severity, ValueKind.CONCEPT, PGD.Severities),
         "condition": AspectSpec(PGD.conditionName, ValueKind.TEXT),
         "section": AspectSpec(PGD.sectionClass, ValueKind.CONCEPT, PGD.SqlStateClasses),
+        "section_title": AspectSpec(PGD.sectionTitle, ValueKind.TEXT),
         "macro": AspectSpec(PGD.macro, ValueKind.MEMBER),
     },
 )
