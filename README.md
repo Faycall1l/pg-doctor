@@ -1,38 +1,34 @@
 # PG-Doctor
 
-A PostgreSQL support agent that answers *for your version*, shows its query,
-cites its evidence, and abstains when it cannot ground an answer.
+Answers PostgreSQL support questions for a specific server version. Each
+answer comes with the SPARQL query that produced it and the source lines it
+rests on, or a stated reason for not answering.
 
-> "`wal_keep_segments` was removed in PostgreSQL 13; on your 15.4 server the
-> equivalent is `wal_keep_size` (currently `0`, observed via `pg_settings`)."
-> — every clause backed by a graph triple with a source span, or a live
-> read-only observation.
+Example target output:
 
-## Why
+    wal_keep_segments was removed in 13. On your server (15.4) use wal_keep_size
+    (current value: 0, read from pg_settings).
+      evidence: postgresql.conf.sample @ REL_12_22 line 289 (present)
+                postgresql.conf.sample @ REL_13_0 line 292 (wal_keep_size; wal_keep_segments absent)
 
-PostgreSQL answers found online are often right for one version and wrong for
-yours. Existing LLM DBA assistants (D-Bot, Andromeda, AGRL) retrieve text or
-property-graph chunks; none model *when* a fact holds, and none expose an
-inspectable query behind each answer. PG-Doctor builds an RDF knowledge graph,
-on a formal ontology, from the PostgreSQL source tree at every release tag, so
-each fact has a validity interval over versions and a provenance span. An agent
-translates questions to SPARQL, combines graph facts with read-only diagnostics
-of a live server, and returns a cited answer or a typed abstention.
+## Approach
+
+1. Parse files from the PostgreSQL repository at each release tag (error codes,
+   configuration parameters, release notes, reference docs). Every record keeps
+   its file, tag and line span.
+2. Diff the per-tag snapshots to get the versions in which each fact holds.
+3. Store the result as RDF under a small OWL ontology, validated with SHACL.
+4. An LLM translates a question into SPARQL over that graph, runs it, repairs
+   it on errors, and can also run read-only SQL against the user's server.
+5. Evaluate on a question set with gold queries, version-dependent traps and
+   unanswerable items.
+
+Design and references: `docs/ARCHITECTURE.md`, `docs/METHODS.md`, `docs/adr/`.
+Prior work: `docs/research/related-work.md`.
 
 ## Status
 
-Early construction. What exists is what is listed in `CHANGELOG.md`; nothing
-else is implied.
-
-## Layout
-
-| Path | Role |
-|---|---|
-| `src/pgdoctor/core` | Domain types: versions, version ranges, provenance |
-| `src/pgdoctor/sources` | Parsers for PostgreSQL source artifacts at a git ref |
-| `docs/ARCHITECTURE.md` | Target module boundaries and data flow |
-| `docs/adr/` | Architecture decision records |
-| `docs/research/` | Related work, research questions, heuristics register |
+Under construction. `CHANGELOG.md` lists what works; nothing else is implied.
 
 ## Development
 
@@ -41,4 +37,4 @@ uv sync --extra dev
 uv run ruff check && uv run mypy && uv run pytest
 ```
 
-See `AGENTS.md` for the working agreement.
+Working agreement: `AGENTS.md`.
