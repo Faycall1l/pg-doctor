@@ -1,5 +1,6 @@
 import pytest
 
+from pgdoctor.core.provenance import Provenance
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.kg.history import Known, NotCovered, Observation, Uncertain, lookup, runs
 
@@ -9,7 +10,7 @@ def v(s: str) -> PgVersion:
 
 
 def obs(*pairs: tuple[str, bool]) -> list[Observation[bool]]:
-    return [Observation(v(ver), val) for ver, val in pairs]
+    return [Observation(v(ver), val, Provenance("f", v(ver).tag)) for ver, val in pairs]
 
 
 # 22P07 as observed: back-patched into 14, 15 and 16 in minor releases.
