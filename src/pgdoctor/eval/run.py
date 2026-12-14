@@ -15,10 +15,10 @@ from typing import Any
 from urllib.parse import unquote
 
 from pgdoctor.agent.llm import LlmError
-from pgdoctor.agent.loop import Abstention, Agent, Answer
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.eval.items import Item
 from pgdoctor.eval.score import Record
+from pgdoctor.eval.systems import Result, System
 
 __all__ = ["load_records", "run"]
 
@@ -28,7 +28,7 @@ _SUBJECT_IRI = re.compile(
 
 
 def run(
-    agent: Agent,
+    system: System,
     items: Sequence[Item],
     out: Path,
     meta: dict[str, Any],
@@ -41,48 +41,30 @@ def run(
         for n, item in enumerate(todo, 1):
             started = time.monotonic()
             try:
-                result: Answer | Abstention | None = agent.ask(
-                    item.question, PgVersion.parse(item.version)
-                )
-                error = None
+                result = system.ask(item.question, PgVersion.parse(item.version))
             except LlmError as e:
-                result, error = None, str(e)
-            row = _record(item, result, error, time.monotonic() - started, meta)
+                result = Result(False, str(e), "error")
+            row = _record(item, result, time.monotonic() - started, meta)
             f.write(json.dumps(row, ensure_ascii=False) + "\n")
             f.flush()
             if progress is not None:
                 progress(n, len(todo), item, row)
 
 
-def _record(
-    item: Item,
-    result: Answer | Abstention | None,
-    error: str | None,
-    latency: float,
-    meta: dict[str, Any],
-) -> dict[str, Any]:
-    base: dict[str, Any] = {"item_id": item.id, "latency": round(latency, 3), **meta}
-    if result is None:
-        return {**base, "answered": False, "reason": "error", "detail": error}
-    steps = [{"outcome": s.outcome, "detail": s.detail, "sparql": s.sparql} for s in result.steps]
-    if isinstance(result, Abstention):
-        return {
-            **base,
-            "answered": False,
-            "reason": result.reason.value,
-            "detail": result.detail,
-            "steps": steps,
-        }
-    return {
-        **base,
-        "answered": True,
-        "reason": None,
-        "answer": result.text,
-        "sources": list(result.sources),
-        "rows": [dict(r) for r in result.rows],
-        "sparql": result.sparql,
-        "steps": steps,
+def _record(item: Item, r: Result, latency: float, meta: dict[str, Any]) -> dict[str, Any]:
+    row: dict[str, Any] = {
+        "item_id": item.id,
+        "latency": round(latency, 3),
+        **meta,
+        "answered": r.answered,
+        "reason": r.reason,
+        "steps": list(r.steps),
     }
+    if r.answered:
+        row.update(answer=r.text, sources=list(r.sources), rows=list(r.rows), sparql=r.sparql)
+    else:
+        row["detail"] = r.text
+    return row
 
 
 def load_records(path: Path) -> list[Record]:

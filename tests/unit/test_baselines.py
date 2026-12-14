@@ -1,0 +1,91 @@
+import json
+from typing import Any
+
+from pgdoctor.agent.llm import Message
+from pgdoctor.core.versions import PgVersion
+from pgdoctor.eval.bm25 import Bm25, tokenize
+from pgdoctor.eval.items import Expect, Item, Kind
+from pgdoctor.eval.systems import Chunk, ClosedBook, TextRag
+from pgdoctor.eval.value import expected_values, value_correct
+
+
+class Scripted:
+    def __init__(self, *replies: dict[str, Any]) -> None:
+        self.replies = [json.dumps(r) for r in replies]
+        self.calls: list[list[Message]] = []
+
+    def complete(self, messages: list[Message]) -> str:
+        self.calls.append(messages)
+        return self.replies.pop(0)
+
+
+def v(s: str) -> PgVersion:
+    return PgVersion.parse(s)
+
+
+def test_tokenize_keeps_identifiers_and_parts() -> None:
+    assert tokenize("Is wal_keep_size set?") == [
+        "is",
+        "wal_keep_size",
+        "wal",
+        "keep",
+        "size",
+        "set",
+    ]
+
+
+def test_bm25_ranks_the_matching_document_first() -> None:
+    index = Bm25(["parameter work_mem default 4096", "parameter wal_keep_size", "sqlstate 42P01"])
+    assert index.top("what is wal_keep_size", 2) == [1]
+    assert index.top("parameter", 3, among=[2]) == []
+
+
+REPO = "https://github.com/postgres/postgres/"
+CHUNKS = [
+    Chunk(v("12.22"), "REL_12_22", REPO + "a", "PostgreSQL 12.22: parameter wal_keep_segments"),
+    Chunk(v("13.0"), "REL_13_0", REPO + "b", "PostgreSQL 13.0: parameter wal_keep_size"),
+]
+
+
+def test_rag_cites_retrieved_chunks() -> None:
+    model = Scripted({"answer": "Yes.", "citations": [1, 9]})
+    result = TextRag(model, CHUNKS, versioned=False).ask("Is wal_keep_size there?", v("13.0"))
+    assert result.answered
+    assert result.sources == (REPO + "b",)
+    assert "[1] PostgreSQL 13.0: parameter wal_keep_size" in model.calls[0][1].content
+
+
+def test_versioned_rag_only_sees_the_nearest_release() -> None:
+    model = Scripted({"abstain": "not_in_excerpts", "detail": "absent"})
+    result = TextRag(model, CHUNKS, versioned=True).ask("Is wal_keep_size there?", v("12.22"))
+    assert not result.answered
+    assert result.reason == "not_in_excerpts"
+    assert "REL_13_0" not in model.calls[0][1].content
+    below = TextRag(Scripted(), CHUNKS, versioned=True).ask("wal_keep_size", v("9.6.0"))
+    assert below.reason == "no_release"
+
+
+def test_closed_book() -> None:
+    assert ClosedBook(Scripted({"answer": "No."})).ask("q", v("15.4")).answered
+    abstained = ClosedBook(Scripted({"abstain": "not_sure"})).ask("q", v("15.4"))
+    assert abstained.reason == "not_sure"
+
+
+def item(kind: Kind, gold: tuple[str, ...]) -> Item:
+    return Item("x", "dev", kind, "q", "17.2", Expect.ANSWER, "s", gold_values=gold)
+
+
+def test_context_is_compared_on_its_effect() -> None:
+    i = item(Kind.CONTEXT, ("PGC_SIGHUP",))
+    assert expected_values(i) == ("reload",)
+    assert value_correct(i, "reload")
+    assert not value_correct(i, "restart")
+
+
+def test_value_correct_matches_every_gold_value() -> None:
+    i = item(Kind.DEFAULT_CHANGE, ("0.9", "14.0"))
+    assert value_correct(i, "0.9 14.0")
+    assert value_correct(i, "0.9 (since 14.0)")
+    assert not value_correct(i, "0.9")
+    assert not value_correct(i, "none")
+    assert not value_correct(i, None)
