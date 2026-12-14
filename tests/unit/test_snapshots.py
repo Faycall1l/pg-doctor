@@ -38,10 +38,8 @@ def gucs(ref: str, path: str) -> Snapshot:
 def test_sqlstate_aliases_merge_into_one_entity() -> None:
     e = errcodes("REL_17_2").entities["2202E"]
     assert e.attributes["condition"] == "array_subscript_error"
-    assert e.attributes["macros"] == {
-        "ERRCODE_ARRAY_ELEMENT_ERROR",
-        "ERRCODE_ARRAY_SUBSCRIPT_ERROR",
-    }
+    macros = {k for k in e.attributes if k.startswith("macro:")}
+    assert macros == {"macro:ERRCODE_ARRAY_ELEMENT_ERROR", "macro:ERRCODE_ARRAY_SUBSCRIPT_ERROR"}
     assert (
         "ARRAY_SUBSCRIPT_ERROR"
         in (FIXTURES / "errcodes.txt.REL_17_2")
@@ -119,3 +117,9 @@ def test_duplicate_guc_rejected() -> None:
     params = parse_guc(text, "REL_19_0", GUC_DAT_PATH)
     with pytest.raises(SnapshotError, match="defined twice"):
         guc_entities([params[0], params[0]])
+
+
+def test_flag_members_have_their_own_history() -> None:
+    h = build_histories([gucs("REL_18_7", GUC_C_PATHS[1]), gucs("REL_19_0", GUC_DAT_PATH)])
+    flag = h["standard_conforming_strings"].attributes["flag:GUC_NOT_IN_SAMPLE"]
+    assert [(r.value, str(r.first.version)) for r in flag] == [(None, "18.7"), (True, "19.0")]

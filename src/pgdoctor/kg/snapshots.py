@@ -5,6 +5,11 @@ configuration parameter), identified by a key that is stable across releases.
 At each release it has a set of attributes. Histories are built for the
 entity's presence and for each attribute separately, so "removed in 13" and
 "default changed in 16" are distinct facts with their own evidence.
+
+Set-valued properties are split into one boolean attribute per member,
+named `<property>:<member>` (`flag:GUC_UNIT_MB`, `macro:ERRCODE_...`): each
+member then has its own history, and a member that is not set reads as None
+like any attribute the entity lacks.
 """
 
 from __future__ import annotations
@@ -79,15 +84,13 @@ def sqlstate_entities(records: Iterable[SqlState]) -> dict[str, Entity]:
         if len(severities) != 1 or len(named) > 1:
             raise SnapshotError(f"SQLSTATE {code}: aliases disagree or name it twice")
         primary = named[0] if named else group[0]
-        out[code] = Entity(
-            {
-                "severity": primary.severity.value,
-                "condition": primary.condition,
-                "macros": frozenset(r.macro for r in group),
-                "section": primary.section.code,
-            },
-            primary.provenance,
-        )
+        attributes: dict[str, Hashable] = {
+            "severity": primary.severity.value,
+            "condition": primary.condition,
+            "section": primary.section.code,
+        }
+        attributes.update(_members("macro", (r.macro for r in group)))
+        out[code] = Entity(attributes, primary.provenance)
     return out
 
 
@@ -96,23 +99,25 @@ def guc_entities(records: Iterable[GucParameter]) -> dict[str, Entity]:
     for p in records:
         if p.name in out:
             raise SnapshotError(f"parameter {p.name} defined twice in {p.provenance.ref}")
-        out[p.name] = Entity(
-            {
-                "type": p.type.value,
-                "context": p.context,
-                "group": p.group,
-                "short_desc": p.short_desc,
-                "long_desc": p.long_desc,
-                "flags": p.flags,
-                "boot_val": p.boot_val,
-                "min": p.min,
-                "max": p.max,
-                "enum_options": p.enum_options,
-                "build_condition": p.build_condition,
-            },
-            p.provenance,
-        )
+        attributes: dict[str, Hashable] = {
+            "type": p.type.value,
+            "context": p.context,
+            "group": p.group,
+            "short_desc": p.short_desc,
+            "long_desc": p.long_desc,
+            "boot_val": p.boot_val,
+            "min": p.min,
+            "max": p.max,
+            "enum_options": p.enum_options,
+            "build_condition": p.build_condition,
+        }
+        attributes.update(_members("flag", p.flags))
+        out[p.name] = Entity(attributes, p.provenance)
     return out
+
+
+def _members(prefix: str, members: Iterable[str]) -> dict[str, Hashable]:
+    return {f"{prefix}:{m}": True for m in members}
 
 
 def build_histories(snapshots: Sequence[Snapshot]) -> dict[str, EntityHistory]:
