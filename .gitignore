@@ -5,8 +5,8 @@ __pycache__/
 .mypy_cache/
 .ruff_cache/
 .pytest_cache/
-dist/
-build/
+/dist/
+/build/
 *.egg-info/
 # Downloaded PostgreSQL sources and built graphs are reproducible from the pinned manifest.
 data/cache/
