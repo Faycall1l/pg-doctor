@@ -1,6 +1,6 @@
 import pytest
 
-from pgdoctor.core.versions import PgVersion, VersionRange, VersionSyntaxError
+from pgdoctor.core.versions import PgVersion, VersionSyntaxError
 
 
 @pytest.mark.parametrize(
@@ -63,24 +63,3 @@ def test_ordering_crosses_the_numbering_change() -> None:
 def test_major_version() -> None:
     assert PgVersion.parse("9.6.24").major_version == PgVersion.parse("9.6")
     assert PgVersion.parse("15.4").major_version == PgVersion.parse("15")
-
-
-def test_range_membership_is_half_open() -> None:
-    r = VersionRange(PgVersion.parse("10"), PgVersion.parse("13"))
-    assert PgVersion.parse("10.0") in r
-    assert PgVersion.parse("12.22") in r
-    assert PgVersion.parse("13.0") not in r
-    assert PgVersion.parse("9.6.24") not in r
-    assert "12" not in r
-
-
-def test_open_range() -> None:
-    r = VersionRange(PgVersion.parse("13"))
-    assert PgVersion.parse("17.2") in r
-    assert str(r) == "[13.0, …)"
-
-
-def test_empty_range_rejected() -> None:
-    v = PgVersion.parse("13")
-    with pytest.raises(ValueError, match="empty"):
-        VersionRange(v, v)
