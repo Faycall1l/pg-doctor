@@ -35,6 +35,9 @@ Under construction. `CHANGELOG.md` lists what works; nothing else is implied.
 ```sh
 uv sync --extra dev
 uv run ruff check && uv run mypy && uv run pytest
+
+# Build the graph from the pinned releases (downloads ~2 MB on first run)
+uv run python -m pgdoctor.build      # -> data/build/pgdoctor.nt, SHACL-validated
 ```
 
 Working agreement: `AGENTS.md`.
