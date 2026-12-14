@@ -1,0 +1,249 @@
+@prefix pgd:     <https://faycall1l.github.io/pg-doctor/ns#> .
+@prefix owl:     <http://www.w3.org/2002/07/owl#> .
+@prefix rdf:     <http://www.w3.org/1999/02/22-rdf-syntax-ns#> .
+@prefix rdfs:    <http://www.w3.org/2000/01/rdf-schema#> .
+@prefix xsd:     <http://www.w3.org/2001/XMLSchema#> .
+@prefix prov:    <http://www.w3.org/ns/prov#> .
+@prefix dcterms: <http://purl.org/dc/terms/> .
+@prefix skos:    <http://www.w3.org/2004/02/skos/core#> .
+@prefix doap:    <http://usefulinc.com/ns/doap#> .
+
+<https://faycall1l.github.io/pg-doctor/ns>
+    a owl:Ontology ;
+    dcterms:title "PG-Doctor ontology"@en ;
+    dcterms:description """Facts about PostgreSQL releases (configuration parameters, SQLSTATE
+codes) as statements that hold over runs of observed releases, each derived
+from a line span of the PostgreSQL source tree. See ADR-0004 and ADR-0005."""@en ;
+    owl:versionInfo "0.1.0" .
+
+#################################################################
+# Releases
+#################################################################
+
+pgd:Release a owl:Class ;
+    rdfs:subClassOf doap:Version ;
+    rdfs:label "Release"@en ;
+    rdfs:comment "A tagged PostgreSQL release, pinned to a commit."@en .
+
+pgd:version a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Release ; rdfs:range xsd:string ;
+    rdfs:label "version"@en ;
+    rdfs:comment "Dotted version, e.g. \"9.6.24\" or \"17.2\"."@en .
+
+pgd:majorVersion a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Release ; rdfs:range xsd:string ;
+    rdfs:label "major version"@en ;
+    rdfs:comment "\"9.6\" before 10, \"17\" from 10 on."@en .
+
+pgd:versionOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Release ; rdfs:range xsd:integer ;
+    rdfs:label "version ordinal"@en ;
+    rdfs:comment "Integer with the same order as versions (9.6.24 -> 906024, 17.2 -> 1700002), for range filters."@en .
+
+pgd:tag a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Release ; rdfs:range xsd:string ;
+    rdfs:label "git tag"@en .
+
+pgd:commit a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Release ; rdfs:range xsd:string ;
+    rdfs:label "git commit"@en .
+
+#################################################################
+# Evidence
+#################################################################
+
+pgd:SourceSpan a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "source span"@en ;
+    rdfs:comment "A file of the PostgreSQL tree at a release, optionally narrowed to lines. Without lines it evidences an absence."@en .
+
+pgd:path a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:SourceSpan ; rdfs:range xsd:string ;
+    rdfs:label "path"@en .
+
+pgd:inRelease a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:SourceSpan ; rdfs:range pgd:Release ;
+    rdfs:label "in release"@en .
+
+pgd:lineStart a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:SourceSpan ; rdfs:range xsd:positiveInteger ;
+    rdfs:label "first line"@en .
+
+pgd:lineEnd a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:SourceSpan ; rdfs:range xsd:positiveInteger ;
+    rdfs:label "last line"@en .
+
+pgd:permalink a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:SourceSpan ; rdfs:range xsd:anyURI ;
+    rdfs:label "permalink"@en .
+
+#################################################################
+# Subjects of support questions
+#################################################################
+
+pgd:Subject a owl:Class ;
+    rdfs:label "subject"@en ;
+    rdfs:comment "Something a support question is about, identified across releases by dcterms:identifier."@en .
+
+pgd:ConfigurationParameter a owl:Class ;
+    rdfs:subClassOf pgd:Subject ;
+    rdfs:label "configuration parameter"@en ;
+    rdfs:comment "A run-time configuration setting (GUC), identified by its name."@en .
+
+pgd:SqlState a owl:Class ;
+    rdfs:subClassOf pgd:Subject ;
+    rdfs:label "SQLSTATE code"@en ;
+    rdfs:comment "A five-character error or warning code, identified by the code."@en .
+
+pgd:ConfigurationParameter owl:disjointWith pgd:SqlState .
+
+#################################################################
+# Statements: a value that holds over a run of observed releases
+#################################################################
+
+pgd:Statement a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "statement"@en ;
+    rdfs:comment """That a subject's aspect had a value at every observed release from
+pgd:firstObserved to pgd:lastObserved. Between pgd:previousDifferent and
+pgd:firstObserved (and between pgd:lastObserved and pgd:nextDifferent) the
+value changed at an unobserved release."""@en .
+
+pgd:Aspect a owl:Class ;
+    rdfs:label "aspect"@en ;
+    rdfs:comment "What a statement is about: presence, or one attribute of the subject."@en .
+
+pgd:about a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range pgd:Subject ;
+    rdfs:label "about"@en .
+
+pgd:aspect a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range pgd:Aspect ;
+    rdfs:label "aspect"@en .
+
+pgd:member a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range xsd:string ;
+    rdfs:label "member"@en ;
+    rdfs:comment "For set-valued aspects (flags, macros): the member the statement is about; the value is true when it is set."@en .
+
+pgd:value a rdf:Property ;
+    rdfs:label "value"@en ;
+    rdfs:comment "The value: a literal, or a concept for enumerations."@en .
+
+pgd:unset a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range xsd:boolean ;
+    rdfs:label "unset"@en ;
+    rdfs:comment "True when the subject had no value for the aspect (e.g. no long description)."@en .
+
+pgd:alternative a owl:ObjectProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range pgd:ConditionalValue ;
+    rdfs:label "alternative"@en ;
+    rdfs:comment "Used instead of pgd:value when the value depends on the build configuration."@en .
+
+pgd:ConditionalValue a owl:Class ;
+    rdfs:label "conditional value"@en .
+
+pgd:condition a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:ConditionalValue ; rdfs:range xsd:string ;
+    rdfs:label "build condition"@en ;
+    rdfs:comment "C preprocessor condition, e.g. \"defined(WIN32)\"."@en .
+
+pgd:firstObserved a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range pgd:Release ; rdfs:label "first observed"@en .
+
+pgd:lastObserved a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range pgd:Release ; rdfs:label "last observed"@en .
+
+pgd:previousDifferent a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range pgd:Release ; rdfs:label "previous different"@en .
+
+pgd:nextDifferent a owl:ObjectProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range pgd:Release ; rdfs:label "next different"@en .
+
+# Ordinals of the four releases above, copied onto the statement so that a
+# version filter needs no join and ordering is checkable with SHACL Core.
+pgd:firstOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range xsd:integer ; rdfs:label "first observed ordinal"@en .
+pgd:lastOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range xsd:integer ; rdfs:label "last observed ordinal"@en .
+pgd:previousOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range xsd:integer ; rdfs:label "previous different ordinal"@en .
+pgd:nextOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:Statement ; rdfs:range xsd:integer ; rdfs:label "next different ordinal"@en .
+
+#################################################################
+# Aspects
+#################################################################
+
+pgd:exists a pgd:Aspect ; rdfs:label "exists"@en ;
+    rdfs:comment "Whether the subject is defined in the release; value xsd:boolean."@en .
+
+pgd:parameterType a pgd:Aspect ; rdfs:label "type"@en ;
+    rdfs:comment "Value: a concept in pgd:ParameterTypes."@en .
+pgd:context a pgd:Aspect ; rdfs:label "context"@en ;
+    rdfs:comment "When the parameter can be changed. Value: a concept in pgd:ParameterContexts."@en .
+pgd:configGroup a pgd:Aspect ; rdfs:label "group"@en ;
+    rdfs:comment "Section of the configuration the parameter is listed under. Value: a concept in pgd:ConfigGroups."@en .
+pgd:shortDescription a pgd:Aspect ; rdfs:label "short description"@en .
+pgd:longDescription a pgd:Aspect ; rdfs:label "long description"@en .
+pgd:bootValue a pgd:Aspect ; rdfs:label "compiled-in default"@en ;
+    rdfs:comment "C expression of the compiled-in default, not evaluated (ADR-0004)."@en .
+pgd:minValue a pgd:Aspect ; rdfs:label "minimum"@en .
+pgd:maxValue a pgd:Aspect ; rdfs:label "maximum"@en .
+pgd:enumOptions a pgd:Aspect ; rdfs:label "enum options table"@en .
+pgd:buildCondition a pgd:Aspect ; rdfs:label "build condition"@en ;
+    rdfs:comment "Preprocessor condition under which the parameter is compiled in at all."@en .
+pgd:flag a pgd:Aspect ; rdfs:label "flag"@en ;
+    rdfs:comment "GUC_* flags; set-valued, see pgd:member."@en .
+
+pgd:severity a pgd:Aspect ; rdfs:label "severity"@en ;
+    rdfs:comment "Value: a concept in pgd:Severities."@en .
+pgd:conditionName a pgd:Aspect ; rdfs:label "condition name"@en ;
+    rdfs:comment "Name usable in PL/pgSQL exception handlers."@en .
+pgd:sectionClass a pgd:Aspect ; rdfs:label "listed under class"@en ;
+    rdfs:comment "SQLSTATE class of the errcodes.txt section the code is listed in. Value: a concept in pgd:SqlStateClasses."@en .
+pgd:macro a pgd:Aspect ; rdfs:label "C macro"@en ;
+    rdfs:comment "ERRCODE_* macro names; set-valued, see pgd:member."@en .
+
+#################################################################
+# Concept schemes for enumerated values
+#################################################################
+
+pgd:ParameterTypes a skos:ConceptScheme ; rdfs:label "parameter types"@en .
+pgd:ParameterContexts a skos:ConceptScheme ; rdfs:label "parameter contexts"@en ;
+    rdfs:comment "GucContext in src/include/utils/guc.h."@en .
+pgd:ConfigGroups a skos:ConceptScheme ; rdfs:label "configuration groups"@en .
+pgd:Severities a skos:ConceptScheme ; rdfs:label "SQLSTATE severities"@en .
+pgd:SqlStateClasses a skos:ConceptScheme ; rdfs:label "SQLSTATE classes"@en .
+
+pgd:type-bool a skos:Concept ; skos:inScheme pgd:ParameterTypes ; skos:notation "bool" ; skos:prefLabel "boolean"@en .
+pgd:type-int a skos:Concept ; skos:inScheme pgd:ParameterTypes ; skos:notation "int" ; skos:prefLabel "integer"@en .
+pgd:type-real a skos:Concept ; skos:inScheme pgd:ParameterTypes ; skos:notation "real" ; skos:prefLabel "floating point"@en .
+pgd:type-string a skos:Concept ; skos:inScheme pgd:ParameterTypes ; skos:notation "string" ; skos:prefLabel "string"@en .
+pgd:type-enum a skos:Concept ; skos:inScheme pgd:ParameterTypes ; skos:notation "enum" ; skos:prefLabel "enumeration"@en .
+
+pgd:PGC_INTERNAL a skos:Concept ; skos:inScheme pgd:ParameterContexts ; skos:notation "PGC_INTERNAL" ;
+    skos:prefLabel "internal"@en ;
+    skos:definition "Cannot be set by the user; reports a value fixed at build time or initdb."@en .
+pgd:PGC_POSTMASTER a skos:Concept ; skos:inScheme pgd:ParameterContexts ; skos:notation "PGC_POSTMASTER" ;
+    skos:prefLabel "postmaster"@en ;
+    skos:definition "Set at server start only; a change needs a restart."@en .
+pgd:PGC_SIGHUP a skos:Concept ; skos:inScheme pgd:ParameterContexts ; skos:notation "PGC_SIGHUP" ;
+    skos:prefLabel "sighup"@en ;
+    skos:definition "Set in the configuration files; a change takes effect on reload."@en .
+pgd:PGC_SU_BACKEND a skos:Concept ; skos:inScheme pgd:ParameterContexts ; skos:notation "PGC_SU_BACKEND" ;
+    skos:prefLabel "superuser-backend"@en ;
+    skos:definition "Set at connection start, by a superuser or in the configuration files."@en .
+pgd:PGC_BACKEND a skos:Concept ; skos:inScheme pgd:ParameterContexts ; skos:notation "PGC_BACKEND" ;
+    skos:prefLabel "backend"@en ;
+    skos:definition "Set at connection start by any user; fixed for the rest of the session."@en .
+pgd:PGC_SUSET a skos:Concept ; skos:inScheme pgd:ParameterContexts ; skos:notation "PGC_SUSET" ;
+    skos:prefLabel "superuser"@en ;
+    skos:definition "Settable at any time by superusers, and from 15 on by roles granted SET on the parameter."@en .
+pgd:PGC_USERSET a skos:Concept ; skos:inScheme pgd:ParameterContexts ; skos:notation "PGC_USERSET" ;
+    skos:prefLabel "user"@en ;
+    skos:definition "Settable at any time by any user, e.g. with SET."@en .
+
+pgd:severity-E a skos:Concept ; skos:inScheme pgd:Severities ; skos:notation "E" ; skos:prefLabel "error"@en .
+pgd:severity-W a skos:Concept ; skos:inScheme pgd:Severities ; skos:notation "W" ; skos:prefLabel "warning"@en .
+pgd:severity-S a skos:Concept ; skos:inScheme pgd:Severities ; skos:notation "S" ; skos:prefLabel "success"@en .
