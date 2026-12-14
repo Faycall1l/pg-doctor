@@ -12,6 +12,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
+from rdflib import URIRef
 from rdflib.plugins.sparql import prepareQuery
 from rdflib.plugins.sparql.parserutils import CompValue
 
@@ -37,6 +38,8 @@ class QueryRejected(ValueError):
 class GuardedQuery:
     text: str
     is_ask: bool
+    # Patterns that make a query return nothing, reported to the model when it does.
+    warnings: tuple[str, ...] = ()
 
 
 def guard(query: str) -> GuardedQuery:
@@ -54,13 +57,43 @@ def guard(query: str) -> GuardedQuery:
         raise QueryRejected("SERVICE (federated queries) is not allowed")
     if algebra.get("datasetClause"):
         raise QueryRejected("FROM / FROM NAMED is not allowed; query the default graph")
+    warnings = tuple(_warnings(algebra))
     if algebra.name == "AskQuery":
-        return GuardedQuery(text, is_ask=True)
+        return GuardedQuery(text, is_ask=True, warnings=warnings)
     if algebra.name != "SelectQuery":
         raise QueryRejected("only SELECT and ASK queries are allowed")
     if "Slice" not in names:
         text = f"{text}\nLIMIT {ROW_LIMIT}"
-    return GuardedQuery(text, is_ask=False)
+    return GuardedQuery(text, is_ask=False, warnings=warnings)
+
+
+_ASPECT = URIRef("https://faycall1l.github.io/pg-doctor/ns#aspect")
+
+
+def _warnings(algebra: Any) -> list[str]:
+    """A statement node has exactly one pgd:aspect; two on one node never match."""
+    aspects: dict[str, set[str]] = {}
+    for triples in _bgps(algebra):
+        for s, p, o in triples:
+            if p == _ASPECT and isinstance(o, URIRef):
+                aspects.setdefault(str(s), set()).add(str(o).rsplit("#", 1)[-1])
+    return [
+        f"?{node} is given several aspects ({', '.join(sorted(found))}), but each statement "
+        "has exactly one; use a separate statement variable per aspect"
+        for node, found in sorted(aspects.items())
+        if len(found) > 1
+    ]
+
+
+def _bgps(node: Any) -> Iterator[list[tuple[Any, Any, Any]]]:
+    if isinstance(node, CompValue):
+        if node.name == "BGP":
+            yield node.triples
+        for value in node.values():
+            yield from _bgps(value)
+    elif isinstance(node, list | tuple):
+        for value in node:
+            yield from _bgps(value)
 
 
 def _names(node: Any) -> Iterator[str]:
