@@ -1,0 +1,303 @@
+import json
+import threading
+from collections.abc import Iterator
+from functools import cache
+from http.server import BaseHTTPRequestHandler, HTTPServer
+from typing import Any
+
+import pytest
+from support import small_store
+
+from pgdoctor.agent.grounding import Lexicon, coverage, gaps, schema_summary
+from pgdoctor.agent.guard import ROW_LIMIT, QueryRejected, guard
+from pgdoctor.agent.llm import (
+    LlmConfig,
+    LlmError,
+    Message,
+    OpenAICompatibleClient,
+    parse_json_reply,
+)
+from pgdoctor.agent.loop import Abstention, Agent, Answer, Reason
+from pgdoctor.core.versions import PgVersion
+from pgdoctor.kg.store import GraphStore
+
+
+@cache
+def store() -> GraphStore:
+    return small_store()
+
+
+def v(s: str) -> PgVersion:
+    return PgVersion.parse(s)
+
+
+class Scripted:
+    """A chat model that replies from a script and records what it was sent."""
+
+    def __init__(self, *replies: dict[str, Any] | str) -> None:
+        self.replies = [r if isinstance(r, str) else json.dumps(r) for r in replies]
+        self.calls: list[list[Message]] = []
+
+    def complete(self, messages: list[Message]) -> str:
+        self.calls.append(list(messages))
+        if not self.replies:
+            raise AssertionError("model called more often than scripted")
+        return self.replies.pop(0)
+
+
+EXISTS_QUERY = """SELECT ?value ?source WHERE {
+  ?p dcterms:identifier "wal_keep_segments" .
+  ?st pgd:about ?p ; pgd:aspect pgd:exists ; pgd:value ?value ;
+      pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l ; prov:wasDerivedFrom/pgd:permalink ?source .
+  FILTER (?f <= %d && %d <= ?l) }"""
+
+
+def exists_query(version: str) -> str:
+    o = v(version).ordinal
+    return EXISTS_QUERY % (o, o)
+
+
+# --- guard ------------------------------------------------------------------
+
+
+def test_guard_adds_prefixes_and_limit() -> None:
+    q = guard("SELECT ?s WHERE { ?s a pgd:Release }")
+    assert not q.is_ask
+    assert q.text.startswith("PREFIX pgd:")
+    assert q.text.rstrip().endswith(f"LIMIT {ROW_LIMIT}")
+
+
+def test_guard_keeps_an_existing_limit_and_ask() -> None:
+    assert guard("SELECT ?s WHERE { ?s ?p ?o } LIMIT 3").text.rstrip().endswith("LIMIT 3")
+    assert guard("ASK { ?s a pgd:Release }").is_ask
+
+
+@pytest.mark.parametrize(
+    ("query", "message"),
+    [
+        ("INSERT DATA { <a> <b> <c> }", "not a valid"),
+        ("DELETE WHERE { ?s ?p ?o }", "not a valid"),
+        ("SELECT * WHERE { SERVICE <http://example.org/sparql> { ?s ?p ?o } }", "SERVICE"),
+        ("SELECT * FROM <http://example.org/g> WHERE { ?s ?p ?o }", "FROM"),
+        ("CONSTRUCT { ?s ?p ?o } WHERE { ?s ?p ?o }", "only SELECT and ASK"),
+        ("SELEC ?s WHERE { ?s ?p ?o }", "not a valid"),
+    ],
+)
+def test_guard_rejects(query: str, message: str) -> None:
+    with pytest.raises(QueryRejected, match=message):
+        guard(query)
+
+
+# --- llm --------------------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        '{"sparql": "ASK {}"}',
+        '```json\n{"sparql": "ASK {}"}\n```',
+        '<think>reasoning {not json}</think>{"sparql": "ASK {}"}',
+        'Here it is: {"sparql": "ASK {}"} done',
+    ],
+)
+def test_parse_json_reply(reply: str) -> None:
+    assert parse_json_reply(reply) == {"sparql": "ASK {}"}
+
+
+@pytest.mark.parametrize("reply", ["no json", "[1, 2]", '{"a": '])
+def test_parse_json_reply_rejects(reply: str) -> None:
+    with pytest.raises(LlmError):
+        parse_json_reply(reply)
+
+
+def test_config_from_env() -> None:
+    with pytest.raises(LlmError, match="PGD_LLM_API_KEY"):
+        LlmConfig.from_env({"PGD_LLM_BASE_URL": "http://x", "PGD_LLM_MODEL": "m"})
+    c = LlmConfig.from_env(
+        {
+            "PGD_LLM_BASE_URL": "http://x/v1/",
+            "PGD_LLM_API_KEY": "k",
+            "PGD_LLM_MODEL": "m",
+            "PGD_LLM_JSON_MODE": "0",
+        }
+    )
+    assert (c.base_url, c.json_mode, c.temperature) == ("http://x/v1", False, 0.0)
+
+
+@pytest.fixture
+def server() -> Iterator[tuple[str, list[dict[str, Any]], list[int]]]:
+    """A local chat completions endpoint: records requests, fails with queued status codes."""
+    received: list[dict[str, Any]] = []
+    failures: list[int] = []
+
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self) -> None:
+            body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+            body["_auth"] = self.headers["Authorization"]
+            received.append(body)
+            if failures:
+                self.send_response(failures.pop(0))
+                self.end_headers()
+                self.wfile.write(b"{}")
+                return
+            payload = {"choices": [{"message": {"content": '{"ok": true}'}}]}
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json")
+            self.end_headers()
+            self.wfile.write(json.dumps(payload).encode())
+
+        def log_message(self, format: str, *args: object) -> None:
+            pass
+
+    httpd = HTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=httpd.serve_forever, daemon=True)
+    thread.start()
+    yield f"http://127.0.0.1:{httpd.server_port}/v1", received, failures
+    httpd.shutdown()
+
+
+def test_client_request_shape(server: tuple[str, list[dict[str, Any]], list[int]]) -> None:
+    url, received, _ = server
+    client = OpenAICompatibleClient(LlmConfig(url, "secret", "some-model"))
+    assert client.complete([Message("user", "hi")]) == '{"ok": true}'
+    body = received[0]
+    assert body["model"] == "some-model"
+    assert body["messages"] == [{"role": "user", "content": "hi"}]
+    assert body["response_format"] == {"type": "json_object"}
+    assert body["_auth"] == "Bearer secret"
+
+
+def test_client_retries_server_errors_not_client_errors(
+    server: tuple[str, list[dict[str, Any]], list[int]],
+) -> None:
+    url, received, failures = server
+    client = OpenAICompatibleClient(LlmConfig(url, "k", "m"), backoff=0)
+    failures.extend([503, 429])
+    assert client.complete([Message("user", "hi")]) == '{"ok": true}'
+    assert len(received) == 3
+    failures.append(401)
+    with pytest.raises(LlmError, match="HTTP 401"):
+        client.complete([Message("user", "hi")])
+
+
+# --- grounding --------------------------------------------------------------
+
+
+def test_coverage_and_lexicon() -> None:
+    s = store()
+    assert coverage(s).covers(v("15.4"))
+    assert not coverage(s).covers(v("9.5.0"))
+    bound = Lexicon(s).bind("Why does undefined_table happen, and what about WAL_KEEP_SIZE?")
+    assert {(b.identifier, b.kind) for b in bound} == {
+        ("42P01", "sqlstate"),
+        ("wal_keep_size", "parameter"),
+    }
+
+
+def test_gaps_report_changes_between_observations() -> None:
+    s = store()
+    # 2203A is absent at 9.6.24 and present at 17.2 in the fixtures.
+    bound = Lexicon(s).bind("2203A")
+    found = gaps(s, bound, v("14.0"))
+    assert [(g.identifier, g.aspect, g.last_seen, g.next_seen) for g in found] == [
+        ("2203A", "exists", "9.6.24", "17.2")
+    ]
+    assert gaps(s, bound, v("17.2")) == []
+
+
+def test_schema_summary_documents_aspects_and_contexts() -> None:
+    text = schema_summary(store())
+    assert "pgd:bootValue" in text
+    assert "a change needs a restart" in text
+
+
+# --- loop -------------------------------------------------------------------
+
+
+def test_uncovered_version_abstains_without_calling_the_model() -> None:
+    model = Scripted()
+    result = Agent(store(), model).ask("Is wal_keep_segments available?", v("8.4.0"))
+    assert isinstance(result, Abstention)
+    assert result.reason is Reason.VERSION_NOT_COVERED
+    assert model.calls == []
+
+
+def test_answer_after_repairing_an_empty_result() -> None:
+    model = Scripted(
+        {"sparql": exists_query("19.0").replace("wal_keep_segments", "wal_keep_segment")},
+        {"sparql": exists_query("19.0")},
+        {"answer": "No: wal_keep_segments is absent in 19.0.", "citations": [1]},
+    )
+    result = Agent(store(), model).ask("Is wal_keep_segments available?", v("19.0"))
+    assert isinstance(result, Answer)
+    assert [s.outcome for s in result.steps] == ["empty", "rows"]
+    assert result.rows[0]["value"] == "false"
+    assert result.sources == (result.rows[0]["source"],)
+    assert result.sources[0].startswith("https://github.com/postgres/postgres/blob/REL_")
+    # The repair request told the model why.
+    assert "no rows" in model.calls[1][-1].content
+
+
+def test_rejected_and_unparsable_replies_are_fed_back() -> None:
+    model = Scripted(
+        "not json at all",
+        {"sparql": "DELETE WHERE { ?s ?p ?o }"},
+        {"sparql": exists_query("9.6.24")},
+        {"answer": "Yes.", "citations": [1]},
+    )
+    result = Agent(store(), model).ask("Is wal_keep_segments available?", v("9.6.24"))
+    assert isinstance(result, Answer)
+    assert [s.outcome for s in result.steps] == ["unparsable", "rejected", "rows"]
+
+
+def test_repair_budget_exhausted() -> None:
+    model = Scripted(*[{"sparql": "SELEC nonsense"}] * 2)
+    result = Agent(store(), model, max_repairs=1).ask("Is work_mem available?", v("18.7"))
+    assert isinstance(result, Abstention)
+    assert result.reason is Reason.QUERY_FAILED
+    assert len(result.steps) == 2
+
+
+def test_empty_result_near_a_change_abstains_with_the_gap() -> None:
+    empty = {"sparql": 'SELECT ?x WHERE { ?x dcterms:identifier "nothing" }'}
+    model = Scripted(empty, empty)
+    result = Agent(store(), model, max_repairs=1).ask("Does 2203A exist?", v("14.0"))
+    assert isinstance(result, Abstention)
+    assert result.reason is Reason.CHANGED_NEAR_VERSION
+    assert "between 9.6.24 and 17.2" in result.detail
+
+
+@pytest.mark.parametrize(
+    "reply",
+    [
+        {"answer": "Yes.", "citations": []},
+        {"answer": "Yes.", "citations": [2]},
+        {"answer": "Yes.", "citations": ["1"]},
+        {"answer": "", "citations": [1]},
+        {"citations": [1]},
+    ],
+)
+def test_answers_without_valid_citations_are_refused(reply: dict[str, Any]) -> None:
+    model = Scripted({"sparql": exists_query("9.6.24")}, reply)
+    result = Agent(store(), model).ask("Is wal_keep_segments available?", v("9.6.24"))
+    assert isinstance(result, Abstention)
+    assert result.reason is Reason.UNGROUNDED_ANSWER
+
+
+def test_rows_without_sources_cannot_support_an_answer() -> None:
+    query = "SELECT ?id WHERE { ?p dcterms:identifier ?id } LIMIT 1"
+    model = Scripted({"sparql": query}, {"answer": "Some id.", "citations": [1]})
+    result = Agent(store(), model).ask("Name a parameter", v("18.7"))
+    assert isinstance(result, Abstention)
+    assert result.reason is Reason.UNGROUNDED_ANSWER
+
+
+def test_model_abstention_is_reported() -> None:
+    model = Scripted(
+        {"sparql": exists_query("9.6.24")},
+        {"abstain": "not_in_graph", "detail": "the graph has no performance data"},
+    )
+    result = Agent(store(), model).ask("Why is my query slow?", v("9.6.24"))
+    assert isinstance(result, Abstention)
+    assert result.reason is Reason.NOT_IN_GRAPH
+    assert "performance" in result.detail
