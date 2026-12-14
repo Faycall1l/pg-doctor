@@ -38,6 +38,10 @@ uv run ruff check && uv run mypy && uv run pytest
 
 # Build the graph from the pinned releases (downloads ~2 MB on first run)
 uv run python -m pgdoctor.build      # -> data/build/pgdoctor.nt, SHACL-validated
+
+# Ask a question (any OpenAI-compatible endpoint; see .env.example)
+set -a && source .env && set +a
+uv run python -m pgdoctor.agent "Does max_connections need a restart?" --version 15.4
 ```
 
 Working agreement: `AGENTS.md`.

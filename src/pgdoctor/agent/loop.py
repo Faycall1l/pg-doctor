@@ -1,0 +1,229 @@
+"""The question-answering procedure.
+
+1. Deterministic checks: version coverage (abstain without calling the model),
+   subject binding, gaps where a value changed at an unobserved release.
+2. Query: the model writes SPARQL; the guard admits it; it runs; errors and
+   empty results go back to the model for repair, up to a fixed budget
+   (SPINACH, Findings of EMNLP 2024; Interactive-KBQA, ACL 2024).
+3. Answer: the model answers from the numbered rows only, citing them, or
+   abstains. Citations are checked against the rows; gaps are attached to the
+   answer by the system, not left to the model.
+
+Abstention reasons are a closed set (METHODS §4).
+"""
+
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass, field
+from enum import Enum
+
+from pgdoctor.agent import prompts
+from pgdoctor.agent.grounding import (
+    BoundSubject,
+    Coverage,
+    Gap,
+    Lexicon,
+    coverage,
+    gaps,
+    schema_summary,
+)
+from pgdoctor.agent.guard import ROW_LIMIT, QueryRejected, guard
+from pgdoctor.agent.llm import ChatModel, LlmError, Message, parse_json_reply
+from pgdoctor.core.versions import PgVersion
+from pgdoctor.kg.store import GraphStore
+
+__all__ = ["Abstention", "Agent", "Answer", "Reason", "Step"]
+
+# Repair budget after the first query; see docs/research/HEURISTICS.md (H4).
+MAX_REPAIRS = 3
+
+_PERMALINK_PREFIX = "https://github.com/postgres/postgres/"
+
+
+class Reason(Enum):
+    VERSION_NOT_COVERED = "version_not_covered"
+    NO_RESULT = "no_result"
+    CHANGED_NEAR_VERSION = "changed_near_version"
+    QUERY_FAILED = "query_failed"
+    NOT_IN_GRAPH = "not_in_graph"
+    UNGROUNDED_ANSWER = "ungrounded_answer"
+
+
+@dataclass(frozen=True, slots=True)
+class Step:
+    """One query attempt, kept for inspection and evaluation."""
+
+    sparql: str | None
+    outcome: str  # "rows", "empty", "rejected", "error", "unparsable"
+    detail: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    text: str
+    sources: tuple[str, ...]
+    rows: tuple[dict[str, str | None], ...]
+    sparql: str
+    caveats: tuple[Gap, ...]
+    steps: tuple[Step, ...]
+
+
+@dataclass(frozen=True, slots=True)
+class Abstention:
+    reason: Reason
+    detail: str
+    steps: tuple[Step, ...] = ()
+    caveats: tuple[Gap, ...] = ()
+
+
+@dataclass(slots=True)
+class _Attempt:
+    sparql: str = ""
+    rows: list[dict[str, str | None]] = field(default_factory=list)
+    steps: list[Step] = field(default_factory=list)
+
+
+class Agent:
+    def __init__(self, store: GraphStore, model: ChatModel, max_repairs: int = MAX_REPAIRS) -> None:
+        self._store = store
+        self._model = model
+        self._max_repairs = max_repairs
+        self._coverage: Coverage = coverage(store)
+        self._lexicon = Lexicon(store)
+        self._system = prompts.QUERY_SYSTEM.format(schema=schema_summary(store))
+
+    def ask(self, question: str, version: PgVersion) -> Answer | Abstention:
+        if not self._coverage.covers(version):
+            return Abstention(
+                Reason.VERSION_NOT_COVERED,
+                f"{version} is outside the ingested releases "
+                f"{self._coverage.first}..{self._coverage.last}",
+            )
+        bound = self._lexicon.bind(question)
+        near = tuple(gaps(self._store, bound, version))
+        attempt = self._query(question, version, bound)
+        steps = tuple(attempt.steps)
+        if not attempt.rows:
+            if near:
+                return Abstention(Reason.CHANGED_NEAR_VERSION, _describe(near), steps, near)
+            failed = steps[-1].outcome in ("rejected", "error", "unparsable")
+            reason = Reason.QUERY_FAILED if failed else Reason.NO_RESULT
+            return Abstention(reason, steps[-1].detail, steps)
+        return self._answer(question, version, attempt, near)
+
+    def _query(self, question: str, version: PgVersion, bound: list[BoundSubject]) -> _Attempt:
+        listed = ", ".join(f"{b.identifier} ({b.kind})" for b in bound) or "none"
+        messages = [
+            Message("system", self._system),
+            Message(
+                "user",
+                prompts.QUERY_USER.format(
+                    question=question, version=version, ordinal=version.ordinal, bound=listed
+                ),
+            ),
+        ]
+        attempt = _Attempt()
+        for _ in range(1 + self._max_repairs):
+            reply = self._model.complete(messages)
+            messages.append(Message("assistant", reply))
+            try:
+                sparql = str(parse_json_reply(reply)["sparql"])
+            except (LlmError, KeyError) as e:
+                attempt.steps.append(Step(None, "unparsable", str(e)))
+                messages.append(
+                    Message(
+                        "user",
+                        prompts.QUERY_FEEDBACK.format(problem=f"Your reply was not usable: {e}"),
+                    )
+                )
+                continue
+            try:
+                admitted = guard(sparql)
+                if admitted.is_ask:
+                    rows: list[dict[str, str | None]] = [
+                        {"ask": str(self._store.ask(admitted.text)).lower()}
+                    ]
+                else:
+                    rows = self._store.select(admitted.text)[:ROW_LIMIT]
+            except QueryRejected as e:
+                attempt.steps.append(Step(sparql, "rejected", str(e)))
+                messages.append(
+                    Message(
+                        "user",
+                        prompts.QUERY_FEEDBACK.format(problem=f"The query was rejected: {e}"),
+                    )
+                )
+                continue
+            except (SyntaxError, OSError, ValueError) as e:
+                attempt.steps.append(Step(sparql, "error", str(e)))
+                messages.append(
+                    Message("user", prompts.QUERY_FEEDBACK.format(problem=f"The query failed: {e}"))
+                )
+                continue
+            if not rows:
+                attempt.steps.append(Step(sparql, "empty", "no rows"))
+                _feedback(
+                    messages,
+                    "The query returned no rows. Check identifiers, aspects and the version "
+                    "filter; the subject may not exist at that version.",
+                )
+                continue
+            attempt.steps.append(Step(sparql, "rows", f"{len(rows)} rows"))
+            attempt.sparql, attempt.rows = admitted.text, rows
+            break
+        return attempt
+
+    def _answer(
+        self, question: str, version: PgVersion, attempt: _Attempt, near: tuple[Gap, ...]
+    ) -> Answer | Abstention:
+        numbered = "\n".join(
+            f"{i}. {json.dumps(r, ensure_ascii=False)}" for i, r in enumerate(attempt.rows, 1)
+        )
+        messages = [
+            Message("system", prompts.ANSWER_SYSTEM),
+            Message(
+                "user",
+                prompts.ANSWER_USER.format(question=question, version=version, rows=numbered),
+            ),
+        ]
+        steps = tuple(attempt.steps)
+        try:
+            reply = parse_json_reply(self._model.complete(messages))
+        except LlmError as e:
+            return Abstention(Reason.UNGROUNDED_ANSWER, str(e), steps, near)
+        if "abstain" in reply:
+            return Abstention(Reason.NOT_IN_GRAPH, str(reply.get("detail", "")), steps, near)
+        text, cited = reply.get("answer"), reply.get("citations")
+        n = len(attempt.rows)
+        if (
+            not isinstance(text, str)
+            or not text.strip()
+            or not isinstance(cited, list)
+            or not cited
+            or not all(isinstance(c, int) and 1 <= c <= n for c in cited)
+        ):
+            return Abstention(
+                Reason.UNGROUNDED_ANSWER, f"answer without valid citations: {reply!r}", steps, near
+            )
+        rows = tuple(attempt.rows[c - 1] for c in sorted(set(cited)))
+        sources = tuple(
+            dict.fromkeys(
+                v for r in rows for v in r.values() if v and v.startswith(_PERMALINK_PREFIX)
+            )
+        )
+        if not sources:
+            return Abstention(
+                Reason.UNGROUNDED_ANSWER, "cited rows carry no source permalink", steps, near
+            )
+        return Answer(text.strip(), sources, rows, attempt.sparql, near, steps)
+
+
+def _feedback(messages: list[Message], problem: str) -> None:
+    messages.append(Message("user", prompts.QUERY_FEEDBACK.format(problem=problem)))
+
+
+def _describe(near: tuple[Gap, ...]) -> str:
+    return "; ".join(
+        f"{g.identifier} {g.aspect} changed between {g.last_seen} and {g.next_seen}" for g in near
+    )

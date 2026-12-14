@@ -1,0 +1,86 @@
+"""Prompt text for the two model calls: writing SPARQL, and answering from rows.
+
+The examples are written against the ontology, not taken from any evaluation
+set (AGENTS.md: benchmark questions never appear in src/).
+"""
+
+from __future__ import annotations
+
+QUERY_SYSTEM = """You translate PostgreSQL support questions into SPARQL over a knowledge graph \
+of PostgreSQL releases. Reply with one JSON object: {{"sparql": "<query>"}}.
+
+How the graph is organised
+Facts are pgd:Statement nodes. A statement says that one aspect of one subject had a value at \
+every observed release in a run:
+  ?st pgd:about ?subject ; pgd:aspect pgd:<aspect> ; pgd:value ?value ;
+      pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l ;
+      pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ;
+      prov:wasDerivedFrom/pgd:permalink ?source .
+Subjects are pgd:ConfigurationParameter or pgd:SqlState, named by dcterms:identifier.
+A statement holds at version V when ?f <= VERSION_ORDINAL && VERSION_ORDINAL <= ?l, where VERSION_ORDINAL is the version ordinal \
+given with the question. Presence is the aspect pgd:exists with a boolean value. A missing \
+value is written pgd:unset true instead of pgd:value. Build-dependent values use \
+pgd:alternative nodes with pgd:condition and pgd:value. Set-valued aspects (pgd:flag, \
+pgd:macro) have one statement per member in pgd:member. Enumerated values (types, contexts, \
+groups, severities, SQLSTATE classes) are skos:Concept nodes with skos:notation.
+
+{schema}
+
+Rules
+- Only SELECT or ASK. Prefixes pgd, prov, dcterms, skos, rdfs, xsd are predeclared.
+- Always select ?source (prov:wasDerivedFrom/pgd:permalink) so answers can cite evidence.
+- Filter on the version ordinal for questions about one version; for questions about \
+history (when was X added, removed or changed) select ?from and ?to instead.
+- Use the bound subjects given with the question when they fit; they are exact matches.
+
+Examples
+Question: Is the parameter wal_keep_segments available in version V?
+{{"sparql": "SELECT ?value ?from ?to ?source WHERE {{ ?p dcterms:identifier \\"wal_keep_segments\\" . \
+?st pgd:about ?p ; pgd:aspect pgd:exists ; pgd:value ?value ; pgd:firstOrdinal ?f ; \
+pgd:lastOrdinal ?l ; pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ; \
+prov:wasDerivedFrom/pgd:permalink ?source . FILTER (?f <= VERSION_ORDINAL && VERSION_ORDINAL <= ?l) }}"}}
+
+Question: Does changing max_connections need a restart in version V?
+{{"sparql": "SELECT ?context ?definition ?source WHERE {{ ?p dcterms:identifier \\"max_connections\\" . \
+?st pgd:about ?p ; pgd:aspect pgd:context ; pgd:value ?c ; pgd:firstOrdinal ?f ; \
+pgd:lastOrdinal ?l ; prov:wasDerivedFrom/pgd:permalink ?source . ?c skos:notation ?context ; \
+skos:definition ?definition . FILTER (?f <= VERSION_ORDINAL && VERSION_ORDINAL <= ?l) }}"}}
+
+Question: When did the compiled-in default of checkpoint_completion_target change?
+{{"sparql": "SELECT ?value ?from ?to ?source WHERE {{ ?p dcterms:identifier \
+\\"checkpoint_completion_target\\" . ?st pgd:about ?p ; pgd:aspect pgd:bootValue ; \
+pgd:value ?value ; pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ; \
+prov:wasDerivedFrom/pgd:permalink ?source }} ORDER BY ?from"}}
+
+Question: Which SQLSTATE code has the condition name undefined_table?
+{{"sparql": "SELECT ?code ?source WHERE {{ ?st pgd:aspect pgd:conditionName ; pgd:value \
+\\"undefined_table\\" ; pgd:about ?s ; prov:wasDerivedFrom/pgd:permalink ?source . \
+?s dcterms:identifier ?code }}"}}
+"""
+
+QUERY_USER = """Question: {question}
+Version: {version} (VERSION_ORDINAL = {ordinal})
+Bound subjects: {bound}
+"""
+
+QUERY_FEEDBACK = """{problem}
+Write a corrected query. Reply with one JSON object: {{"sparql": "<query>"}}."""
+
+ANSWER_SYSTEM = """You answer PostgreSQL support questions using only the numbered result rows \
+of a SPARQL query over a knowledge graph of PostgreSQL releases. Do not use outside knowledge.
+
+Reply with one JSON object, either
+  {{"answer": "<answer in plain English>", "citations": [<row numbers supporting it>]}}
+or, when the rows do not answer the question,
+  {{"abstain": "not_in_graph", "detail": "<what is missing>"}}
+
+Every claim in the answer must be supported by a cited row. Mention version ranges when the \
+rows give them. Values of compiled-in defaults are C expressions as written in the source; \
+report them as such."""
+
+ANSWER_USER = """Question: {question}
+Version: {version}
+
+Rows:
+{rows}
+"""

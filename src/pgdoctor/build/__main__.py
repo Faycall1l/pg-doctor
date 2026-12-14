@@ -1,7 +1,7 @@
 """Command line: build, validate and write the graph.
 
-    python -m pgdoctor.build [--manifest data/releases.json] [--cache data/cache]
-                             [--out data/build/pgdoctor.nt] [--skip-validation]
+python -m pgdoctor.build [--manifest data/releases.json] [--cache data/cache]
+                         [--out data/build/pgdoctor.nt] [--skip-validation]
 """
 
 from __future__ import annotations
