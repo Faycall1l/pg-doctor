@@ -1,0 +1,58 @@
+# PG-Doctor benchmark, v1
+
+`items.v1.jsonl`: 187 questions about PostgreSQL configuration parameters and
+SQLSTATE codes at specific versions, each with a gold answer and the source
+lines that support it, or with an expected abstention.
+
+## Construction
+
+Generated from the graph built from the pinned releases (`data/releases.json`,
+9.6.0 to 19.0) by `python -m pgdoctor.eval generate --seed 1`. Each item is a
+templated question minted from one statement of the graph, following the
+idea of Q²Forge (2025) of minting question/query pairs from a KG. Gold values
+and gold sources (permalinks of the statement's evidence) come from the same
+statement, so they are reproducible from the source tree.
+
+Asked versions are releases that were read, so gold never depends on the
+assumption that values hold between observed releases (H1), except where the
+expected outcome is an abstention.
+
+| Kind | n | Expects | Gold |
+|---|---|---|---|
+| `exists` | 60 | answer | presence at two adjacent observed releases with opposite answers (version traps, `pair`) |
+| `context` | 25 | answer | parameter context (`PGC_*`), which decides restart vs reload |
+| `default` | 25 | answer | compiled-in default (C expression as written) |
+| `default_change` | 12 | answer | new default and the first release observed with it; only parameters whose default changed once between numeric values (excludes literal-to-macro refactors, ADR-0004) |
+| `code_by_condition` | 15 | answer | SQLSTATE code for a PL/pgSQL condition name |
+| `condition_by_code` | 15 | answer | condition name for a code |
+| `unknown_subject` | 15 | abstain | names built from real ones that match no parameter or condition |
+| `version_not_covered` | 10 | abstain | versions outside 9.6.0-19.0 |
+| `changed_in_gap` | 10 | abstain | presence changed at an unread minor release around the asked version |
+
+## Splits
+
+By subject (hash of the identifier, 30% dev): no subject is in both splits,
+so tuning on dev cannot leak test subjects. Dev: 48 items; test: 139.
+
+## Scoring (`pgdoctor.eval.score`)
+
+An answer is correct when its cited rows include at least one gold source and
+every gold value (case-folded exact match; IRIs match on their last segment).
+Right value from the wrong statement does not count. For abstention items any
+abstention is correct; a failed run is not. Reported, with 95% percentile
+bootstrap intervals: accuracy and coverage on answerable items, accuracy of
+the answers given, abstention recall on unanswerable items, and abstention
+precision over all abstentions (separated as recommended by Wen et al.,
+TACL 2025).
+
+## Limitations
+
+- Questions are templates (2-3 phrasings per kind). They test grounding,
+  version handling and abstention, not robustness to free-form questions.
+  Real support questions are planned as a separate set.
+- Scoring checks the cited evidence and values, not the wording of the
+  answer: an answer citing `false` but saying "yes" would score as correct.
+- The gold is what the source tree says. Where the graph has a known
+  limitation (macro defaults compared as text, ADR-0004), items avoid it
+  rather than encode it.
+- Small per-kind counts: per-kind intervals are wide.
