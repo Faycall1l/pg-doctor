@@ -111,6 +111,11 @@ class Agent:
             )
         bound = self._lexicon.bind(question)
         near = tuple(gaps(self._store, bound, version))
+        presence = tuple(g for g in near if g.aspect == "exists")
+        if presence:
+            # Whether the subject exists at this version is unknown; nothing about it can be
+            # stated safely (ADR-0004).
+            return Abstention(Reason.CHANGED_NEAR_VERSION, _describe(presence), (), near)
         attempt = self._query(question, version, bound)
         steps = tuple(attempt.steps)
         if not attempt.rows:
@@ -124,7 +129,7 @@ class Agent:
     def _query(self, question: str, version: PgVersion, bound: list[BoundSubject]) -> _Attempt:
         listed = (
             "".join(
-                f"\n- {b.identifier} ({b.kind}) <{b.iri}>; aspects: "
+                f"\n- {b.identifier} ({b.kind}, matched from '{b.via}') <{b.iri}>; aspects: "
                 + ", ".join(aspects_of(self._store, b))
                 for b in bound
             )
@@ -198,6 +203,17 @@ class Agent:
                     "Bind it in the pattern (for a subject, ?s dcterms:identifier ?id).",
                 )
                 continue
+            if not _scoped(admitted.text) and not attempt.rows:
+                attempt.steps.append(Step(sparql, "unscoped", "no version filter or range"))
+                attempt.sparql, attempt.rows = admitted.text, rows
+                _feedback(
+                    messages,
+                    f"The question is about version {version}, but the query neither filters on "
+                    "the version ordinal (?f <= VERSION_ORDINAL && VERSION_ORDINAL <= ?l) nor "
+                    "selects the releases the rows hold for (?from, ?to), so rows from other "
+                    "versions can answer it.",
+                )
+                continue
             attempt.steps.append(Step(sparql, "rows", f"{len(rows)} rows"))
             attempt.sparql, attempt.rows = admitted.text, rows
             break
@@ -249,6 +265,11 @@ class Agent:
                 Reason.UNGROUNDED_ANSWER, "cited rows carry no source permalink", steps, near
             )
         return Answer(text.strip(), sources, rows, attempt.sparql, near, steps)
+
+
+def _scoped(query: str) -> bool:
+    """Whether the query constrains or reports the releases its rows hold for."""
+    return any(term in query for term in ("Ordinal", "firstObserved", "lastObserved"))
 
 
 def _feedback(messages: list[Message], problem: str) -> None:

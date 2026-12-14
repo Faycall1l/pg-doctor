@@ -299,6 +299,8 @@ def test_empty_result_near_a_change_abstains_with_the_gap() -> None:
     result = Agent(store(), model, max_repairs=1).ask("Does 2203A exist?", v("14.0"))
     assert isinstance(result, Abstention)
     assert result.reason is Reason.CHANGED_NEAR_VERSION
+    # Presence is unknown at 14.0, so the model is never asked.
+    assert model.calls == []
     assert "between 9.6.24 and 17.2" in result.detail
 
 
@@ -320,7 +322,10 @@ def test_answers_without_valid_citations_are_refused(reply: dict[str, Any]) -> N
 
 
 def test_rows_without_sources_cannot_support_an_answer() -> None:
-    query = "SELECT ?id WHERE { ?p dcterms:identifier ?id } LIMIT 1"
+    query = (
+        "SELECT ?id WHERE { ?st pgd:about ?p ; pgd:firstOrdinal ?f . "
+        "?p dcterms:identifier ?id } LIMIT 1"
+    )
     model = Scripted({"sparql": query}, {"answer": "Some id.", "citations": [1]})
     result = Agent(store(), model).ask("Name a parameter", v("18.7"))
     assert isinstance(result, Abstention)
@@ -372,7 +377,7 @@ def test_unbound_rows_are_kept_when_repairs_fail() -> None:
 def test_answer_prompt_carries_glossary_of_contexts() -> None:
     query = """SELECT ?c ?source WHERE { ?p dcterms:identifier "wal_keep_size" .
       ?st pgd:about ?p ; pgd:aspect pgd:context ; pgd:value ?c ;
-          prov:wasDerivedFrom/pgd:permalink ?source }"""
+          pgd:firstObserved/pgd:version ?from ; prov:wasDerivedFrom/pgd:permalink ?source }"""
     model = Scripted({"sparql": query}, {"answer": "Reload.", "citations": [1]})
     Agent(store(), model).ask("Does wal_keep_size need a restart?", v("18.7"))
     answer_prompt = model.calls[1][1].content
@@ -392,3 +397,26 @@ def test_known_names_and_plain_words_are_not_unknown() -> None:
     lexicon = Lexicon(store())
     assert lexicon.unknown_names("Is wal_keep_size or undefined_table relevant here?") == []
     assert lexicon.unknown_names("pg_stat_activity and WAL_KEEP_SIZE") == ["pg_stat_activity"]
+
+
+def test_unscoped_query_is_repaired() -> None:
+    unscoped = """SELECT ?value ?source WHERE {
+      ?p dcterms:identifier "wal_keep_segments" .
+      ?st pgd:about ?p ; pgd:aspect pgd:exists ; pgd:value ?value ;
+          prov:wasDerivedFrom/pgd:permalink ?source }"""
+    model = Scripted(
+        {"sparql": unscoped},
+        {"sparql": exists_query("19.0")},
+        {"answer": "No.", "citations": [1]},
+    )
+    result = Agent(store(), model).ask("Is wal_keep_segments available?", v("19.0"))
+    assert isinstance(result, Answer)
+    assert [s.outcome for s in result.steps] == ["unscoped", "rows"]
+    assert "version 19.0" in model.calls[1][-1].content
+    assert result.rows[0]["value"] == "false"
+
+
+def test_bound_subjects_show_what_they_matched() -> None:
+    model = Scripted({"sparql": exists_query("18.7")}, {"answer": "x", "citations": [1]})
+    Agent(store(), model).ask("What code is undefined_table?", v("18.7"))
+    assert "42P01 (sqlstate, matched from 'undefined_table')" in model.calls[0][1].content

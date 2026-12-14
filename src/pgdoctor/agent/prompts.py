@@ -59,10 +59,13 @@ Question: When did the compiled-in default of checkpoint_completion_target chang
 pgd:value ?value ; pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ; \
 prov:wasDerivedFrom/pgd:permalink ?source }} ORDER BY ?from"}}
 
-Question: Which SQLSTATE code has the condition name undefined_table?
-{{"sparql": "SELECT ?code ?source WHERE {{ ?st pgd:aspect pgd:conditionName ; pgd:value \
-\\"undefined_table\\" ; pgd:about ?s ; prov:wasDerivedFrom/pgd:permalink ?source . \
-?s dcterms:identifier ?code }}"}}
+Question: Which SQLSTATE code has the condition name undefined_table? (bound subject: 42P01 \
+<https://faycall1l.github.io/pg-doctor/id/sqlstate/42P01>, matched from 'undefined_table')
+{{"sparql": "SELECT ?code ?name ?source WHERE {{ \
+<https://faycall1l.github.io/pg-doctor/id/sqlstate/42P01> dcterms:identifier ?code . ?st pgd:about \
+<https://faycall1l.github.io/pg-doctor/id/sqlstate/42P01> ; pgd:aspect pgd:conditionName ; \
+pgd:value ?name ; pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ; \
+prov:wasDerivedFrom/pgd:permalink ?source }}"}}
 """
 
 QUERY_USER = """Question: {question}
