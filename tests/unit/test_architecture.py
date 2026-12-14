@@ -15,6 +15,7 @@ ALLOWED = {
     "kg": {"core", "sources", "kg"},
     "build": {"core", "fetch", "sources", "kg", "build"},
     "agent": {"core", "kg", "agent"},
+    "eval": {"core", "kg", "agent", "eval"},
 }
 
 

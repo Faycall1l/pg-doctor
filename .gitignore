@@ -11,3 +11,6 @@ __pycache__/
 # Downloaded PostgreSQL sources and built graphs are reproducible from the pinned manifest.
 data/cache/
 data/build/
+
+# Benchmark runs: raw per-item results; headline numbers go to docs.
+bench/runs/
