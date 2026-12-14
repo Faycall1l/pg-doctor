@@ -6,7 +6,7 @@ import re
 from dataclasses import dataclass
 from functools import total_ordering
 
-__all__ = ["PgVersion", "VersionRange", "VersionSyntaxError"]
+__all__ = ["PgVersion", "VersionSyntaxError"]
 
 
 class VersionSyntaxError(ValueError):
@@ -95,23 +95,3 @@ class PgVersion:
 
     def __str__(self) -> str:
         return ".".join(map(str, (*self.major, self.minor)))
-
-
-@dataclass(frozen=True, slots=True)
-class VersionRange:
-    """Half-open range `[start, end)`; `end=None` means valid through the newest ingested tag."""
-
-    start: PgVersion
-    end: PgVersion | None = None
-
-    def __post_init__(self) -> None:
-        if self.end is not None and not self.start < self.end:
-            raise ValueError(f"empty version range: [{self.start}, {self.end})")
-
-    def __contains__(self, version: object) -> bool:
-        if not isinstance(version, PgVersion):
-            return False
-        return self.start <= version and (self.end is None or version < self.end)
-
-    def __str__(self) -> str:
-        return f"[{self.start}, {self.end if self.end is not None else '…'})"

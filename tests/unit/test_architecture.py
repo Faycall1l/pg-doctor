@@ -12,6 +12,7 @@ ALLOWED = {
     "core": {"core"},
     "sources": {"core", "sources"},
     "fetch": {"core", "fetch"},
+    "kg": {"core", "sources", "kg"},
 }
 
 
