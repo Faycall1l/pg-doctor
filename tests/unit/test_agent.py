@@ -88,6 +88,22 @@ def test_guard_rejects(query: str, message: str) -> None:
         guard(query)
 
 
+def test_guard_warns_about_two_aspects_on_one_statement() -> None:
+    q = guard("SELECT * WHERE { ?st pgd:aspect pgd:context ; pgd:aspect pgd:bootValue . }")
+    assert len(q.warnings) == 1
+    assert "?st" in q.warnings[0]
+    assert "bootValue" in q.warnings[0]
+    ok = guard("SELECT * WHERE { ?a pgd:aspect pgd:context . ?b pgd:aspect pgd:bootValue }")
+    assert ok.warnings == ()
+
+
+def test_empty_result_feedback_carries_guard_warnings() -> None:
+    bad = "SELECT ?v WHERE { ?st pgd:aspect pgd:context ; pgd:aspect pgd:exists ; pgd:value ?v }"
+    model = Scripted({"sparql": bad}, {"sparql": bad})
+    Agent(store(), model, max_repairs=1).ask("work_mem?", v("18.7"))
+    assert "separate statement variable" in model.calls[1][-1].content
+
+
 # --- llm --------------------------------------------------------------------
 
 
@@ -122,6 +138,14 @@ def test_config_from_env() -> None:
         }
     )
     assert (c.base_url, c.json_mode, c.temperature) == ("http://x/v1", False, 0.0)
+    assert c.extra_body == {}
+
+
+@pytest.mark.parametrize(("raw", "message"), [("{", "not valid JSON"), ("[1]", "JSON object")])
+def test_config_rejects_bad_extra_body(raw: str, message: str) -> None:
+    env = {"PGD_LLM_BASE_URL": "u", "PGD_LLM_API_KEY": "k", "PGD_LLM_MODEL": "m"}
+    with pytest.raises(LlmError, match=message):
+        LlmConfig.from_env({**env, "PGD_LLM_EXTRA_BODY": raw})
 
 
 @pytest.fixture
@@ -158,13 +182,15 @@ def server() -> Iterator[tuple[str, list[dict[str, Any]], list[int]]]:
 
 def test_client_request_shape(server: tuple[str, list[dict[str, Any]], list[int]]) -> None:
     url, received, _ = server
-    client = OpenAICompatibleClient(LlmConfig(url, "secret", "some-model"))
+    extra = {"chat_template_kwargs": {"enable_thinking": False}}
+    client = OpenAICompatibleClient(LlmConfig(url, "secret", "some-model", extra_body=extra))
     assert client.complete([Message("user", "hi")]) == '{"ok": true}'
     body = received[0]
     assert body["model"] == "some-model"
     assert body["messages"] == [{"role": "user", "content": "hi"}]
     assert body["response_format"] == {"type": "json_object"}
     assert body["_auth"] == "Bearer secret"
+    assert body["chat_template_kwargs"] == {"enable_thinking": False}
 
 
 def test_client_retries_server_errors_not_client_errors(
@@ -203,6 +229,15 @@ def test_gaps_report_changes_between_observations() -> None:
         ("2203A", "exists", "9.6.24", "17.2")
     ]
     assert gaps(s, bound, v("17.2")) == []
+
+
+def test_query_prompt_lists_bound_iris_and_their_aspects() -> None:
+    model = Scripted({"sparql": exists_query("18.7")}, {"answer": "Yes.", "citations": [1]})
+    Agent(store(), model).ask("Is wal_keep_segments available?", v("18.7"))
+    user = model.calls[0][1].content
+    assert "<https://faycall1l.github.io/pg-doctor/id/parameter/wal_keep_segments>" in user
+    assert "pgd:bootValue" in user
+    assert "pgd:severity" not in user
 
 
 def test_schema_summary_documents_aspects_and_contexts() -> None:
