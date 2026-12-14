@@ -36,19 +36,21 @@ __all__ = [
 ]
 
 V = TypeVar("V", bound=Hashable)
+# Histories are read-only, so a Run[bool] is a Run[Hashable].
+V_co = TypeVar("V_co", bound=Hashable, covariant=True)
 
 
 @dataclass(frozen=True, slots=True)
-class Observation(Generic[V]):
+class Observation(Generic[V_co]):
     """The value of a fact at one release, and the source it was read from."""
 
     version: PgVersion
-    value: V
+    value: V_co
     evidence: Provenance
 
 
 @dataclass(frozen=True, slots=True)
-class Run(Generic[V]):
+class Run(Generic[V_co]):
     """Consecutive observations sharing `value`.
 
     `before`/`after` are the nearest observations with a different value, or
@@ -56,9 +58,9 @@ class Run(Generic[V]):
     changes again in (last, after].
     """
 
-    value: V
-    first: Observation[V]
-    last: Observation[V]
+    value: V_co
+    first: Observation[V_co]
+    last: Observation[V_co]
     before: PgVersion | None
     after: PgVersion | None
 
@@ -67,17 +69,17 @@ class Run(Generic[V]):
 
 
 @dataclass(frozen=True, slots=True)
-class Known(Generic[V]):
-    value: V
-    run: Run[V]
+class Known(Generic[V_co]):
+    value: V_co
+    run: Run[V_co]
 
 
 @dataclass(frozen=True, slots=True)
-class Uncertain(Generic[V]):
+class Uncertain(Generic[V_co]):
     """`version` falls in the gap where the value changed from `earlier` to `later`."""
 
-    earlier: Run[V]
-    later: Run[V]
+    earlier: Run[V_co]
+    later: Run[V_co]
 
 
 @dataclass(frozen=True, slots=True)
