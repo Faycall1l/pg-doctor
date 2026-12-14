@@ -40,11 +40,11 @@ V = TypeVar("V", bound=Hashable)
 
 @dataclass(frozen=True, slots=True)
 class Observation(Generic[V]):
-    """The value of a fact at one release, with where it was read (None for absence)."""
+    """The value of a fact at one release, and the source it was read from."""
 
     version: PgVersion
     value: V
-    evidence: Provenance | None = None
+    evidence: Provenance
 
 
 @dataclass(frozen=True, slots=True)

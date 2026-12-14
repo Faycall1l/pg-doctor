@@ -21,6 +21,7 @@ from pgdoctor.sources.guc import GucParameter
 __all__ = [
     "Entity",
     "EntityHistory",
+    "Snapshot",
     "SnapshotError",
     "build_histories",
     "guc_entities",
@@ -36,6 +37,23 @@ class SnapshotError(ValueError):
 class Entity:
     attributes: Mapping[str, Hashable]
     evidence: Provenance
+
+
+@dataclass(frozen=True, slots=True)
+class Snapshot:
+    """The entities read from one file at one release.
+
+    `source` is the whole-file provenance; it is the evidence for every entity
+    that is absent from this snapshot.
+    """
+
+    version: PgVersion
+    source: Provenance
+    entities: Mapping[str, Entity]
+
+    def __post_init__(self) -> None:
+        if not self.source.is_whole_file:
+            raise SnapshotError("a snapshot's source is a whole file")
 
 
 @dataclass(slots=True)
@@ -97,32 +115,35 @@ def guc_entities(records: Iterable[GucParameter]) -> dict[str, Entity]:
     return out
 
 
-def build_histories(
-    snapshots: Sequence[tuple[PgVersion, Mapping[str, Entity]]],
-) -> dict[str, EntityHistory]:
+def build_histories(snapshots: Sequence[Snapshot]) -> dict[str, EntityHistory]:
     """Histories for every key seen in any snapshot.
 
-    Presence is observed at every snapshot. An attribute is observed only
-    where the entity is present, so its runs may span releases where the
-    entity is absent; callers check presence first.
+    Presence is observed at every snapshot; absence is evidenced by the
+    snapshot's source file. An attribute is observed only where the entity is
+    present, so its runs may span releases where the entity is absent;
+    callers check presence first.
     """
-    if len({v for v, _ in snapshots}) != len(snapshots):
+    if len({s.version for s in snapshots}) != len(snapshots):
         raise SnapshotError("two snapshots of the same version")
-    keys = sorted({k for _, snap in snapshots for k in snap})
+    keys = sorted({k for s in snapshots for k in s.entities})
     out: dict[str, EntityHistory] = {}
     for key in keys:
-        presence = [
-            Observation(v, key in snap, snap[key].evidence if key in snap else None)
-            for v, snap in snapshots
-        ]
+        presence = [Observation(s.version, key in s.entities, _evidence(s, key)) for s in snapshots]
         history = EntityHistory(key, runs(presence))
-        names = sorted({a for _, snap in snapshots if key in snap for a in snap[key].attributes})
+        names = sorted(
+            {a for s in snapshots if key in s.entities for a in s.entities[key].attributes}
+        )
         for name in names:
             observed: list[Observation[Hashable]] = [
-                Observation(v, snap[key].attributes.get(name), snap[key].evidence)
-                for v, snap in snapshots
-                if key in snap
+                Observation(s.version, s.entities[key].attributes.get(name), _evidence(s, key))
+                for s in snapshots
+                if key in s.entities
             ]
             history.attributes[name] = runs(observed)
         out[key] = history
     return out
+
+
+def _evidence(snapshot: Snapshot, key: str) -> Provenance:
+    entity = snapshot.entities.get(key)
+    return entity.evidence if entity is not None else snapshot.source
