@@ -38,6 +38,10 @@ so tuning on dev cannot leak test subjects. Dev: 48 items; test: 139.
 
 An answer is correct when its cited rows include at least one gold source and
 every gold value (case-folded exact match; IRIs match on their last segment).
+A gold value may also be the identifier of a subject the executed query was
+restricted to by IRI, since the query then guarantees what the rows are
+about. (This rule was added during dev tuning, before any test run; see
+`docs/research/EXPERIMENTS.md`.)
 Right value from the wrong statement does not count. For abstention items any
 abstention is correct; a failed run is not. Reported, with 95% percentile
 bootstrap intervals: accuracy and coverage on answerable items, accuracy of
