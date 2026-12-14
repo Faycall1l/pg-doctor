@@ -1,0 +1,50 @@
+"""Command line: build, validate and write the graph.
+
+    python -m pgdoctor.build [--manifest data/releases.json] [--cache data/cache]
+                             [--out data/build/pgdoctor.nt] [--skip-validation]
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+from pathlib import Path
+
+from pgdoctor.build.pipeline import build_graph
+from pgdoctor.fetch.cache import ArtifactCache
+from pgdoctor.fetch.github import GitHubRawFetcher
+from pgdoctor.fetch.manifest import load_manifest
+from pgdoctor.kg.validate import validate
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(prog="python -m pgdoctor.build")
+    parser.add_argument("--manifest", type=Path, default=Path("data/releases.json"))
+    parser.add_argument("--cache", type=Path, default=Path("data/cache"))
+    parser.add_argument("--out", type=Path, default=Path("data/build/pgdoctor.nt"))
+    parser.add_argument("--skip-validation", action="store_true")
+    args = parser.parse_args(argv)
+
+    started = time.monotonic()
+    releases = load_manifest(args.manifest)
+    result = build_graph(ArtifactCache(args.cache, GitHubRawFetcher()), releases)
+    print(
+        f"built {len(result.graph)} triples: {len(releases)} releases, "
+        f"{result.parameters} parameters, {result.sqlstates} SQLSTATE codes "
+        f"({time.monotonic() - started:.1f}s)"
+    )
+    if not args.skip_validation:
+        report = validate(result.graph)
+        if not report.conforms:
+            print(report.text, file=sys.stderr)
+            return 1
+        print(f"SHACL: conforms ({time.monotonic() - started:.1f}s)")
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    result.graph.serialize(args.out, format="nt", encoding="utf-8")
+    print(f"wrote {args.out}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
