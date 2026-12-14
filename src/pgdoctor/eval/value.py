@@ -1,0 +1,113 @@
+"""Value accuracy: the same check for every system, from its answer text.
+
+Grounded accuracy needs graph evidence, which only PG-Doctor produces. To
+compare against baselines, the value each answer states is extracted by the
+same model (thinking off, temperature 0) and compared deterministically with
+the gold value. Context questions are compared on what a change requires
+(restart, reload, ...), mapped from the PGC_* context.
+"""
+
+from __future__ import annotations
+
+import json
+import random
+import re
+from collections.abc import Sequence
+from pathlib import Path
+
+from pgdoctor.agent.llm import ChatModel, LlmError, Message, parse_json_reply
+from pgdoctor.eval.items import Expect, Item, Kind
+from pgdoctor.eval.score import Interval, bootstrap, value_matches
+
+__all__ = [
+    "CONTEXT_EFFECT",
+    "expected_values",
+    "extract",
+    "load_values",
+    "value_correct",
+    "value_report",
+]
+
+CONTEXT_EFFECT = {
+    "PGC_POSTMASTER": "restart",
+    "PGC_SIGHUP": "reload",
+    "PGC_BACKEND": "session_start",
+    "PGC_SU_BACKEND": "session_start",
+    "PGC_SUSET": "anytime_superuser",
+    "PGC_USERSET": "anytime_user",
+    "PGC_INTERNAL": "never",
+}
+
+_INSTRUCTIONS = {
+    Kind.EXISTS: 'Give "true" if the answer says the parameter or code exists (or can be set) '
+    'in that version, "false" if it says it does not.',
+    Kind.CONTEXT: "Give one of: restart (needs a server restart), reload (configuration reload), "
+    "session_start (only at connection start), anytime_superuser (superusers can change it at "
+    "any time), anytime_user (any user can change it at any time), never (cannot be changed).",
+    Kind.DEFAULT: "Give the default value exactly as the answer states it.",
+    Kind.DEFAULT_CHANGE: "Give the new default value and the release where it changed, "
+    'separated by a space (e.g. "0.9 14.0").',
+    Kind.CODE_BY_CONDITION: "Give the five-character SQLSTATE code the answer states.",
+    Kind.CONDITION_BY_CODE: "Give the condition name the answer states.",
+}
+
+_EXTRACT_SYSTEM = """You read an answer to a PostgreSQL question and extract the value it gives. \
+Reply with one JSON object: {"value": "<value>"}. Use "none" if the answer does not give one. \
+Do not correct the answer or add knowledge."""
+
+
+def expected_values(item: Item) -> tuple[str, ...]:
+    if item.kind is Kind.CONTEXT:
+        return tuple(CONTEXT_EFFECT[v] for v in item.gold_values)
+    return item.gold_values
+
+
+def extract(model: ChatModel, item: Item, answer: str) -> str:
+    instruction = _INSTRUCTIONS.get(item.kind)
+    if instruction is None:
+        return "none"
+    user = f"Question: {item.question}\nAnswer: {answer}\nInstruction: {instruction}"
+    try:
+        reply = parse_json_reply(
+            model.complete([Message("system", _EXTRACT_SYSTEM), Message("user", user)])
+        )
+    except LlmError:
+        return "none"
+    return str(reply.get("value", "none"))
+
+
+_SPLIT = re.compile(r"[\s,;()]+")
+
+
+def value_correct(item: Item, value: str | None) -> bool:
+    if value is None or value.strip().lower() in ("", "none"):
+        return False
+    tokens = [t for t in _SPLIT.split(value) if t] + [value]
+    return all(value_matches(g, tokens) for g in expected_values(item))
+
+
+def load_values(path: Path) -> dict[str, str]:
+    if not path.exists():
+        return {}
+    return {
+        d["item_id"]: d["value"]
+        for d in (json.loads(line) for line in path.read_text().splitlines() if line.strip())
+    }
+
+
+def value_report(
+    items: Sequence[Item], answered: dict[str, bool], values: dict[str, str], seed: int = 0
+) -> tuple[Interval, dict[str, Interval]]:
+    """Value accuracy on answerable items (abstentions count as wrong), overall and by kind."""
+    scored = [
+        (i, answered[i.id] and value_correct(i, values.get(i.id)))
+        for i in items
+        if i.expect is Expect.ANSWER and i.id in answered
+    ]
+    rng = random.Random(seed)
+    overall = bootstrap([ok for _, ok in scored], rng)
+    by_kind = {
+        k: bootstrap([ok for i, ok in scored if i.kind.value == k], rng)
+        for k in sorted({i.kind.value for i, _ in scored})
+    }
+    return overall, by_kind
