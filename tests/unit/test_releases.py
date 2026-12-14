@@ -1,7 +1,8 @@
 import pytest
 
+from pgdoctor.core.release import Release
 from pgdoctor.core.versions import PgVersion
-from pgdoctor.fetch.releases import Release, list_releases, parse_ls_remote, select_releases
+from pgdoctor.fetch.releases import list_releases, parse_ls_remote, select_releases
 
 LS_REMOTE = """\
 d31084e9d1118b25fd16580d9d8c2924b5740dff\trefs/tags/PG95-1_01
