@@ -56,14 +56,17 @@ Value accuracy is the cross-system metric (stated value extracted from each
 answer, compared with gold); grounded accuracy needs graph evidence and is
 defined for PG-Doctor only.
 
-| System | Value accuracy | Grounded accuracy | Abstention recall |
+| System | Value accuracy | Strict accuracy | Abstention recall |
 |---|---|---|---|
-| PG-Doctor `3a810ff` | 0.830 [0.759, 0.902] | 0.848 [0.777, 0.911] | 0.926 |
+| PG-Doctor `7b3a45d` | 0.857 [0.795, 0.920] | 0.848 [0.786, 0.911] | 1.000 |
+| PG-Doctor `3a810ff` | 0.830 [0.759, 0.902] | 0.812 [0.741, 0.884] | 0.926 |
 | Text RAG (BM25, same sources) | 0.643 [0.554, 0.732] | n/a | 0.630 |
 | Version-filtered RAG | 0.580 [0.491, 0.670] | n/a | 0.963 |
 | Closed-book | 0.321 [0.241, 0.411] | n/a | 0.000 |
 
-PG-Doctor vs each baseline: exact McNemar, Holm-corrected p ≤ 0.0011.
+Strict accuracy (grounded on gold evidence and value-correct) is defined for
+PG-Doctor only. PG-Doctor `7b3a45d` vs each baseline: exact McNemar,
+Holm-corrected p ≤ 0.00036.
 Per-kind results, error analysis and the dev tuning history:
 `docs/research/EXPERIMENTS.md`.
 
@@ -72,8 +75,10 @@ Per-kind results, error analysis and the dev tuning history:
 - Questions are templates (2-3 phrasings per kind). They test grounding,
   version handling and abstention, not robustness to free-form questions.
   Real support questions are planned as a separate set.
-- Scoring checks the cited evidence and values, not the wording of the
-  answer: an answer citing `false` but saying "yes" would score as correct.
+- Grounded scoring checks the cited evidence and values, not the wording of
+  the answer: an answer citing `false` but saying "yes" scores as correct.
+  This happened (EXPERIMENTS.md, iteration 2); strict accuracy, which also
+  requires the stated value to be right, is the headline metric since.
 - The gold is what the source tree says. Where the graph has a known
   limitation (macro defaults compared as text, ADR-0004), items avoid it
   rather than encode it.
