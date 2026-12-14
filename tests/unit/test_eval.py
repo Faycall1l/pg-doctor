@@ -138,3 +138,21 @@ def test_load_records_flattens_cited_rows(tmp_path: Path) -> None:
     )
     [rec] = load_records(path)
     assert (rec.sources, rec.row_values, rec.latency) == (("s",), ("1", "2"), 1.5)
+
+
+def test_query_subjects_count_as_evidence(tmp_path: Path) -> None:
+    item = Item(
+        "code_by_condition-001", "dev", Kind.CODE_BY_CONDITION, "q", "17.2", Expect.ANSWER,
+        "2200D", gold_values=("2200D",), gold_sources=("https://github.com/postgres/postgres/a",),
+    )  # fmt: skip
+    path = tmp_path / "run.jsonl"
+    path.write_text(
+        '{"item_id": "code_by_condition-001", "answered": true, "reason": null, "latency": 1, '
+        '"sources": ["https://github.com/postgres/postgres/a"], '
+        '"rows": [{"name": "invalid_escape_octet"}], '
+        '"sparql": "SELECT * WHERE { ?st pgd:about '
+        '<https://faycall1l.github.io/pg-doctor/id/sqlstate/2200D> }"}\n'
+    )
+    [rec] = load_records(path)
+    assert rec.query_subjects == ("2200D",)
+    assert is_correct(item, rec)

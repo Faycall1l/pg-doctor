@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import argparse
+import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
@@ -25,6 +26,23 @@ from pgdoctor.kg.store import GraphStore
 
 DEFAULT_ITEMS = Path("bench/items.v1.jsonl")
 DEFAULT_GRAPH = Path("data/build/pgdoctor.nt")
+
+
+def _commit() -> str:
+    """The checked-out commit, with a marker if the tree has uncommitted changes."""
+    try:
+        head = subprocess.run(
+            ["git", "rev-parse", "HEAD"], capture_output=True, text=True, check=True
+        ).stdout.strip()
+        dirty = subprocess.run(
+            ["git", "status", "--porcelain", "--untracked-files=no"],
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout.strip()
+    except (OSError, subprocess.CalledProcessError):
+        return "unknown"
+    return head + ("+dirty" if dirty else "")
 
 
 def _select(items: list[Item], split: str | None) -> list[Item]:
@@ -66,7 +84,11 @@ def main(argv: list[str] | None = None) -> int:
             print(f"error: {e}", file=sys.stderr)
             return 2
         agent = Agent(GraphStore.from_ntriples([args.graph]), OpenAICompatibleClient(config))
-        meta: dict[str, Any] = {"model": config.model, "extra_body": config.extra_body}
+        meta: dict[str, Any] = {
+            "model": config.model,
+            "extra_body": config.extra_body,
+            "commit": _commit(),
+        }
 
         def progress(n: int, total: int, item: Item, row: dict[str, Any]) -> None:
             status = "answer" if row["answered"] else row["reason"]

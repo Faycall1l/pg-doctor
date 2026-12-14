@@ -7,10 +7,12 @@ an interrupted run (network, server restart) continues where it stopped.
 from __future__ import annotations
 
 import json
+import re
 import time
 from collections.abc import Callable, Sequence
 from pathlib import Path
 from typing import Any
+from urllib.parse import unquote
 
 from pgdoctor.agent.llm import LlmError
 from pgdoctor.agent.loop import Abstention, Agent, Answer
@@ -19,6 +21,10 @@ from pgdoctor.eval.items import Item
 from pgdoctor.eval.score import Record
 
 __all__ = ["load_records", "run"]
+
+_SUBJECT_IRI = re.compile(
+    r"<https://faycall1l\.github\.io/pg-doctor/id/(?:parameter|sqlstate)/([^>]+)>"
+)
 
 
 def run(
@@ -84,6 +90,7 @@ def load_records(path: Path) -> list[Record]:
     for line in _lines(path):
         d = json.loads(line)
         values = tuple(str(v) for row in d.get("rows", []) for v in row.values() if v is not None)
+        subjects = tuple(unquote(m) for m in _SUBJECT_IRI.findall(d.get("sparql") or ""))
         records.append(
             Record(
                 d["item_id"],
@@ -92,6 +99,7 @@ def load_records(path: Path) -> list[Record]:
                 tuple(d.get("sources", [])),
                 values,
                 float(d["latency"]),
+                subjects,
             )
         )
     return records

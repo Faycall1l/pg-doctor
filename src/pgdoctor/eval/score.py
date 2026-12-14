@@ -1,7 +1,9 @@
 """Scoring of agent results against benchmark items, with bootstrap intervals.
 
 An answer is correct when it cites at least one gold source and every gold
-value appears in the cited rows: the right claim from the right statement.
+value appears in the cited rows, or is the identifier of a subject the
+executed query was restricted to by IRI (the query then guarantees the rows
+are about it): the right claim from the right statement.
 For items that expect an abstention, any abstention is correct. Metrics follow
 the separation recommended for abstention (Wen et al., TACL 2025): accuracy
 and coverage on answerable items, abstention recall on unanswerable ones,
@@ -40,6 +42,8 @@ class Record:
     sources: tuple[str, ...]
     row_values: tuple[str, ...]  # every value in the cited rows
     latency: float
+    # Identifiers of the subjects the executed query was restricted to by IRI.
+    query_subjects: tuple[str, ...] = ()
 
 
 def value_matches(gold: str, values: Sequence[str]) -> bool:
@@ -59,7 +63,8 @@ def is_correct(item: Item, record: Record) -> bool:
         return False
     if item.gold_sources and not set(item.gold_sources) & set(record.sources):
         return False
-    return all(value_matches(g, record.row_values) for g in item.gold_values)
+    evidence = (*record.row_values, *record.query_subjects)
+    return all(value_matches(g, evidence) for g in item.gold_values)
 
 
 @dataclass(frozen=True, slots=True)
