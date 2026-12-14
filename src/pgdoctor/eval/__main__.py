@@ -28,7 +28,13 @@ from pgdoctor.eval.items import Expect, Item, load_items, save_items
 from pgdoctor.eval.run import load_records, run
 from pgdoctor.eval.score import report
 from pgdoctor.eval.systems import AgentSystem, ClosedBook, System, TextRag, load_chunks
-from pgdoctor.eval.value import extract, load_values, value_correct, value_report
+from pgdoctor.eval.value import (
+    extract,
+    load_values,
+    strict_accuracy,
+    value_correct,
+    value_report,
+)
 from pgdoctor.kg.store import GraphStore
 
 DEFAULT_ITEMS = Path("bench/items.v1.jsonl")
@@ -143,6 +149,7 @@ def main(argv: list[str] | None = None) -> int:
         answered = {r.item_id: r.answered for r in records}
         overall, by_kind = value_report(items, answered, values)
         print(f"value accuracy (answerable) {overall}")
+        print(f"strict accuracy             {strict_accuracy(items, records, values)}")
         for kind, interval in by_kind.items():
             print(f"  {kind:<22}{interval}")
     return 0

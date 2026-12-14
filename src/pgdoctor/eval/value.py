@@ -17,13 +17,14 @@ from pathlib import Path
 
 from pgdoctor.agent.llm import ChatModel, LlmError, Message, parse_json_reply
 from pgdoctor.eval.items import Expect, Item, Kind
-from pgdoctor.eval.score import Interval, bootstrap, value_matches
+from pgdoctor.eval.score import Interval, Record, bootstrap, is_correct, value_matches
 
 __all__ = [
     "CONTEXT_EFFECT",
     "expected_values",
     "extract",
     "load_values",
+    "strict_accuracy",
     "value_correct",
     "value_report",
 ]
@@ -111,3 +112,21 @@ def value_report(
         for k in sorted({i.kind.value for i, _ in scored})
     }
     return overall, by_kind
+
+
+def strict_accuracy(
+    items: Sequence[Item], records: Sequence[Record], values: dict[str, str], seed: int = 0
+) -> Interval:
+    """Answerable items that are both grounded (gold evidence) and value-correct.
+
+    Grounded scoring alone accepts an answer that cites the right row but
+    misstates it; value scoring alone accepts an unsupported answer. Strict
+    accuracy needs both.
+    """
+    by_id = {r.item_id: r for r in records}
+    flags = [
+        is_correct(i, by_id[i.id]) and value_correct(i, values.get(i.id))
+        for i in items
+        if i.expect is Expect.ANSWER and i.id in by_id
+    ]
+    return bootstrap(flags, random.Random(seed))

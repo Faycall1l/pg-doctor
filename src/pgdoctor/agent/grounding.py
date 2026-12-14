@@ -23,6 +23,7 @@ __all__ = [
     "Coverage",
     "Gap",
     "Lexicon",
+    "aspect_notes",
     "aspects_of",
     "coverage",
     "definitions",
@@ -166,6 +167,18 @@ def definitions(store: GraphStore, values: Iterable[str]) -> list[tuple[str, str
         by_key[r["c"] or ""] = entry
         by_key[r["n"] or ""] = entry
     return sorted({by_key[v] for v in values if v in by_key})
+
+
+_ASPECT_IN_QUERY = re.compile(r"pgd:([A-Za-z]+)")
+
+
+def aspect_notes(store: GraphStore, query: str) -> list[tuple[str, str]]:
+    """The ontology's description of each aspect a query uses, e.g. pgd:exists."""
+    used = set(_ASPECT_IN_QUERY.findall(query))
+    rows = store.select(_P + "SELECT ?a ?c WHERE { ?a a pgd:Aspect ; rdfs:comment ?c }")
+    return sorted(
+        (f"pgd:{_local(r['a'])}", _one_line(r["c"])) for r in rows if _local(r["a"]) in used
+    )
 
 
 def schema_summary(store: GraphStore) -> str:
