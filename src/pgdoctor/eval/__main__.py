@@ -5,6 +5,7 @@
         [--system pg-doctor|closed-book|rag|rag-versioned] [--items I] [--graph G] [--corpus C]
     python -m pgdoctor.eval extract bench/runs/NAME.jsonl   # value extraction for value accuracy
     python -m pgdoctor.eval report bench/runs/NAME.jsonl [--items I] [--split dev]
+    python -m pgdoctor.eval compare REFERENCE.jsonl OTHER.jsonl [...] [--split test]
 
 `run` reads the model from PGD_LLM_* (agent/llm.py) and records it with each result.
 """
@@ -21,12 +22,13 @@ from typing import Any
 
 from pgdoctor.agent.llm import ChatModel, LlmConfig, LlmError, OpenAICompatibleClient
 from pgdoctor.agent.loop import Agent
+from pgdoctor.eval.compare import compare
 from pgdoctor.eval.generate import generate
-from pgdoctor.eval.items import Item, load_items, save_items
+from pgdoctor.eval.items import Expect, Item, load_items, save_items
 from pgdoctor.eval.run import load_records, run
 from pgdoctor.eval.score import report
 from pgdoctor.eval.systems import AgentSystem, ClosedBook, System, TextRag, load_chunks
-from pgdoctor.eval.value import extract, load_values, value_report
+from pgdoctor.eval.value import extract, load_values, value_correct, value_report
 from pgdoctor.kg.store import GraphStore
 
 DEFAULT_ITEMS = Path("bench/items.v1.jsonl")
@@ -73,6 +75,11 @@ def main(argv: list[str] | None = None) -> int:
         default="pg-doctor",
     )
     r.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
+    c = sub.add_parser("compare", help="paired value-accuracy tests against a reference run")
+    c.add_argument("reference", type=Path)
+    c.add_argument("others", type=Path, nargs="+")
+    c.add_argument("--items", type=Path, default=DEFAULT_ITEMS)
+    c.add_argument("--split", choices=["dev", "test"])
     x = sub.add_parser("extract")
     x.add_argument("results", type=Path)
     x.add_argument("--items", type=Path, default=DEFAULT_ITEMS)
@@ -117,6 +124,17 @@ def main(argv: list[str] | None = None) -> int:
         run(system, items, args.out, meta, progress)
         return 0
 
+    if args.command == "compare":
+        reference = _value_flags(args.reference, items)
+        others = {p.stem: _value_flags(p, items) for p in args.others}
+        print(f"reference: {args.reference.stem} (value accuracy, exact McNemar, Holm)")
+        for result in compare(reference, others):
+            print(
+                f"  vs {result.other:<45} reference-only {result.only_reference:>3}  "
+                f"other-only {result.only_other:>3}  p={result.p:.2g}  p_holm={result.p_holm:.2g}"
+            )
+        return 0
+
     records = load_records(args.results)
     for line in report(items, records).lines():
         print(line)
@@ -136,6 +154,17 @@ def _system(name: str, model: ChatModel, graph: Path, corpus: Path) -> System:
     if name == "closed-book":
         return ClosedBook(model)
     return TextRag(model, load_chunks(corpus), versioned=name == "rag-versioned")
+
+
+def _value_flags(results: Path, items: list[Item]) -> dict[str, bool]:
+    """Value correctness per answerable item; abstentions count as wrong."""
+    answered = {r.item_id: r.answered for r in load_records(results)}
+    values = load_values(_values_path(results))
+    return {
+        i.id: answered[i.id] and value_correct(i, values.get(i.id))
+        for i in items
+        if i.expect is Expect.ANSWER and i.id in answered
+    }
 
 
 def _values_path(results: Path) -> Path:

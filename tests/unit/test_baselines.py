@@ -4,6 +4,7 @@ from typing import Any
 from pgdoctor.agent.llm import Message
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.eval.bm25 import Bm25, tokenize
+from pgdoctor.eval.compare import compare, holm, mcnemar_exact
 from pgdoctor.eval.items import Expect, Item, Kind
 from pgdoctor.eval.systems import Chunk, ClosedBook, TextRag
 from pgdoctor.eval.value import expected_values, value_correct
@@ -89,3 +90,13 @@ def test_value_correct_matches_every_gold_value() -> None:
     assert not value_correct(i, "0.9")
     assert not value_correct(i, "none")
     assert not value_correct(i, None)
+
+
+def test_mcnemar_and_holm() -> None:
+    assert mcnemar_exact(0, 0) == 1.0
+    assert mcnemar_exact(5, 5) == 1.0
+    assert abs(mcnemar_exact(10, 0) - 2 / 1024) < 1e-12
+    assert holm([0.01, 0.04, 0.03]) == [0.03, 0.06, 0.06]
+    ref = {"a": True, "b": True, "c": False}
+    [c] = compare(ref, {"x": {"a": False, "b": True, "c": True}})
+    assert (c.only_reference, c.only_other, c.p) == (1, 1, 1.0)
