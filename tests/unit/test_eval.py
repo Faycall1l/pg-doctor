@@ -166,3 +166,26 @@ def test_strict_accuracy_needs_evidence_and_value() -> None:
     assert strict_accuracy([ITEM], [grounded], {"default-001": "8MB"}).value == 0.0
     unsupported = record(True, (), ("4096",))
     assert strict_accuracy([ITEM], [unsupported], {"default-001": "4096"}).value == 0.0
+
+
+def test_extract_propagates_transport_failure() -> None:
+    from pgdoctor.agent.llm import LlmError, Message
+    from pgdoctor.eval.value import extract
+
+    class Down:
+        def complete(self, messages: list[Message]) -> str:
+            raise LlmError("gave up after 3 attempts")
+
+    with pytest.raises(LlmError):
+        extract(Down(), ITEM, "The default is 10.")
+
+
+def test_extract_unreadable_reply_is_no_value() -> None:
+    from pgdoctor.agent.llm import Message
+    from pgdoctor.eval.value import extract
+
+    class Garbled:
+        def complete(self, messages: list[Message]) -> str:
+            return "not json"
+
+    assert extract(Garbled(), ITEM, "The default is 10.") == "none"

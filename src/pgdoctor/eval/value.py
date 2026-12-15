@@ -68,10 +68,11 @@ def extract(model: ChatModel, item: Item, answer: str) -> str:
     if instruction is None:
         return "none"
     user = f"Question: {item.question}\nAnswer: {answer}\nInstruction: {instruction}"
+    # A transport failure propagates: recording "none" would score a server
+    # outage as a wrong answer. Only an unreadable reply counts as no value.
+    text = model.complete([Message("system", _EXTRACT_SYSTEM), Message("user", user)])
     try:
-        reply = parse_json_reply(
-            model.complete([Message("system", _EXTRACT_SYSTEM), Message("user", user)])
-        )
+        reply = parse_json_reply(text)
     except LlmError:
         return "none"
     return str(reply.get("value", "none"))

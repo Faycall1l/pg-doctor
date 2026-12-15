@@ -145,7 +145,10 @@ def main(argv: list[str] | None = None) -> int:
     for line in report(items, records).lines():
         print(line)
     values = load_values(_values_path(args.results))
-    if values:
+    missing = {r.item_id for r in records} - values.keys()
+    if values and missing:
+        print(f"value metrics skipped: {len(missing)} answers not yet extracted (rerun extract)")
+    elif values:
         answered = {r.item_id: r.answered for r in records}
         overall, by_kind = value_report(items, answered, values)
         print(f"value accuracy (answerable) {overall}")
@@ -167,6 +170,8 @@ def _value_flags(results: Path, items: list[Item]) -> dict[str, bool]:
     """Value correctness per answerable item; abstentions count as wrong."""
     answered = {r.item_id: r.answered for r in load_records(results)}
     values = load_values(_values_path(results))
+    if missing := answered.keys() - values.keys():
+        raise SystemExit(f"error: {results}: {len(missing)} answers not yet extracted")
     return {
         i.id: answered[i.id] and value_correct(i, values.get(i.id))
         for i in items
@@ -193,7 +198,13 @@ def _extract(results: Path, items: list[Item]) -> int:
             d = json.loads(line)
             if d["item_id"] in done:
                 continue
-            value = extract(model, by_id[d["item_id"]], d["answer"]) if d["answered"] else "none"
+            try:
+                value = (
+                    extract(model, by_id[d["item_id"]], d["answer"]) if d["answered"] else "none"
+                )
+            except LlmError as e:
+                print(f"error at {d['item_id']}: {e} (rerun to resume)", file=sys.stderr)
+                return 1
             f.write(json.dumps({"item_id": d["item_id"], "value": value}) + "\n")
             f.flush()
     return 0
