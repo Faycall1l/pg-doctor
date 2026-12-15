@@ -193,7 +193,13 @@ def _extract(results: Path, items: list[Item]) -> int:
             d = json.loads(line)
             if d["item_id"] in done:
                 continue
-            value = extract(model, by_id[d["item_id"]], d["answer"]) if d["answered"] else "none"
+            try:
+                value = (
+                    extract(model, by_id[d["item_id"]], d["answer"]) if d["answered"] else "none"
+                )
+            except LlmError as e:
+                print(f"error at {d['item_id']}: {e} (rerun to resume)", file=sys.stderr)
+                return 1
             f.write(json.dumps({"item_id": d["item_id"], "value": value}) + "\n")
             f.flush()
     return 0
