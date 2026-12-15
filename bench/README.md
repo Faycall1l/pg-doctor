@@ -64,6 +64,11 @@ defined for PG-Doctor only.
 | Version-filtered RAG | 0.580 [0.491, 0.670] | n/a | 0.963 |
 | Closed-book | 0.321 [0.241, 0.411] | n/a | 0.000 |
 
+With `ministral-3-8b` as the backbone (values still extracted with
+qwen3.5-9b): PG-Doctor 0.884 value / 0.884 strict, version-filtered RAG 0.634,
+text RAG 0.598, closed-book 0.170; PG-Doctor/ministral vs PG-Doctor/qwen
+p_holm = 0.7.
+
 Strict accuracy (grounded on gold evidence and value-correct) is defined for
 PG-Doctor only. PG-Doctor `7b3a45d` vs each baseline: exact McNemar,
 Holm-corrected p ≤ 0.00036.
