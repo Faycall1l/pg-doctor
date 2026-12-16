@@ -29,6 +29,8 @@ groups, severities, SQLSTATE classes) are skos:Concept nodes with skos:notation.
 Rules
 - Only SELECT or ASK. Prefixes pgd, prov, dcterms, skos, rdfs, xsd are predeclared.
 - Always select ?source (prov:wasDerivedFrom/pgd:permalink) so answers can cite evidence.
+- Whether something can be used, set or relied on at a version ("Can I set X in V?") is \
+first a question of whether it exists at V: query pgd:exists.
 - Filter on the version ordinal for questions about one version; for questions about \
 history (when was X added, removed or changed) select ?from and ?to instead.
 - Each statement node has exactly one pgd:aspect: use a separate variable (?st1, ?st2, ...) \
@@ -94,7 +96,11 @@ filters on the version ordinal, every row holds at the asked version even if its
 other releases. The glossary gives the ontology's description of the aspects the query \
 asked for (for example pgd:exists: whether the subject is defined in that release) and of \
 values in the rows (for example parameter contexts, which say whether a change needs a \
-restart); use it to interpret them."""
+restart); use it to interpret them.
+
+Abstain only when no row bears on the question. A row stating that a fact is false (for \
+example pgd:exists false: the subject is not defined in that release) answers the question; \
+answer with it and cite it."""
 
 ANSWER_USER = """Question: {question}
 Version: {version}

@@ -351,7 +351,8 @@ def test_rows_without_sources_cannot_support_an_answer() -> None:
         "?p dcterms:identifier ?id } LIMIT 1"
     )
     model = Scripted({"sparql": query}, {"answer": "Some id.", "citations": [1]})
-    result = Agent(store(), model).ask("Name a parameter", v("18.7"))
+    # No repair budget: the unsourced rows are kept and reach the answer step.
+    result = Agent(store(), model, max_repairs=0).ask("Name a parameter", v("18.7"))
     assert isinstance(result, Abstention)
     assert result.reason is Reason.UNGROUNDED_ANSWER
 
@@ -450,3 +451,28 @@ def test_answer_glossary_describes_queried_aspects() -> None:
     model = Scripted({"sparql": exists_query("19.0")}, {"answer": "No.", "citations": [1]})
     Agent(store(), model).ask("Is wal_keep_segments available?", v("19.0"))
     assert "pgd:exists: Whether the subject is defined in the release" in model.calls[1][1].content
+
+
+def test_unsourced_query_is_repaired() -> None:
+    o = v("19.0").ordinal
+    unsourced = f"""SELECT ?value WHERE {{
+      ?p dcterms:identifier "wal_keep_segments" .
+      ?st pgd:about ?p ; pgd:aspect pgd:exists ; pgd:value ?value ;
+          pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l .
+      FILTER (?f <= {o} && {o} <= ?l) }}"""
+    model = Scripted(
+        {"sparql": unsourced},
+        {"sparql": exists_query("19.0")},
+        {"answer": "No.", "citations": [1]},
+    )
+    result = Agent(store(), model).ask("Is wal_keep_segments available?", v("19.0"))
+    assert isinstance(result, Answer)
+    assert [s.outcome for s in result.steps] == ["unsourced", "rows"]
+    assert "No row carries a source permalink" in model.calls[1][-1].content
+
+
+def test_answer_prompt_says_false_facts_are_answers() -> None:
+    from pgdoctor.agent import prompts
+
+    assert "pgd:exists false" in prompts.ANSWER_SYSTEM
+    assert "Can I set X in V?" in prompts.QUERY_SYSTEM
