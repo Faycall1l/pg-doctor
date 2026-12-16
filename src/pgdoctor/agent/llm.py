@@ -53,6 +53,9 @@ class LlmConfig:
     max_tokens: int = 2048
     timeout: float = 120.0
     json_mode: bool = True
+    # Tries per request; raise it for servers that swap models on demand and
+    # answer 502 while loading.
+    attempts: int = 3
     # Provider-specific request fields, e.g. {"chat_template_kwargs":
     # {"enable_thinking": false}} to turn off Qwen3 thinking on vLLM/llama.cpp.
     extra_body: dict[str, Any] = field(default_factory=dict)
@@ -60,8 +63,9 @@ class LlmConfig:
     @classmethod
     def from_env(cls, env: dict[str, str] | None = None) -> LlmConfig:
         """Read PGD_LLM_BASE_URL, PGD_LLM_API_KEY, PGD_LLM_MODEL (required) and
-        PGD_LLM_TEMPERATURE, PGD_LLM_MAX_TOKENS, PGD_LLM_TIMEOUT, PGD_LLM_JSON_MODE and
-        PGD_LLM_EXTRA_BODY (a JSON object merged into each request)."""
+        PGD_LLM_TEMPERATURE, PGD_LLM_MAX_TOKENS, PGD_LLM_TIMEOUT, PGD_LLM_ATTEMPTS,
+        PGD_LLM_JSON_MODE and PGD_LLM_EXTRA_BODY (a JSON object merged into each
+        request)."""
         e = dict(os.environ) if env is None else env
         missing = [
             k for k in ("PGD_LLM_BASE_URL", "PGD_LLM_API_KEY", "PGD_LLM_MODEL") if not e.get(k)
@@ -82,14 +86,17 @@ class LlmConfig:
             max_tokens=int(e.get("PGD_LLM_MAX_TOKENS", "2048")),
             timeout=float(e.get("PGD_LLM_TIMEOUT", "120")),
             json_mode=e.get("PGD_LLM_JSON_MODE", "1") not in ("0", "false", "no"),
+            attempts=int(e.get("PGD_LLM_ATTEMPTS", "3")),
             extra_body=extra,
         )
 
 
 class OpenAICompatibleClient:
-    def __init__(self, config: LlmConfig, attempts: int = 3, backoff: float = 2.0) -> None:
+    def __init__(
+        self, config: LlmConfig, attempts: int | None = None, backoff: float = 2.0
+    ) -> None:
         self._config = config
-        self._attempts = attempts
+        self._attempts = config.attempts if attempts is None else attempts
         self._backoff = backoff
 
     def complete(self, messages: list[Message]) -> str:

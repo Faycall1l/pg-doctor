@@ -135,9 +135,11 @@ def test_config_from_env() -> None:
             "PGD_LLM_API_KEY": "k",
             "PGD_LLM_MODEL": "m",
             "PGD_LLM_JSON_MODE": "0",
+            "PGD_LLM_ATTEMPTS": "8",
         }
     )
     assert (c.base_url, c.json_mode, c.temperature) == ("http://x/v1", False, 0.0)
+    assert c.attempts == 8
     assert c.extra_body == {}
 
 
