@@ -204,6 +204,17 @@ class Agent:
                     "Bind it in the pattern (for a subject, ?s dcterms:identifier ?id).",
                 )
                 continue
+            if not _sourced(rows) and not attempt.rows:
+                # An answer needs a permalink to cite; keep the rows as a fallback.
+                attempt.steps.append(Step(sparql, "unsourced", "no source permalink in rows"))
+                attempt.sparql, attempt.rows = admitted.text, rows
+                _feedback(
+                    messages,
+                    "No row carries a source permalink, so no answer can cite evidence. "
+                    "Also select ?source with st prov:wasDerivedFrom/pgd:permalink ?source "
+                    "on the statement the answer rests on.",
+                )
+                continue
             if not _scoped(admitted.text) and not attempt.rows:
                 attempt.steps.append(Step(sparql, "unscoped", "no version filter or range"))
                 attempt.sparql, attempt.rows = admitted.text, rows
@@ -268,6 +279,11 @@ class Agent:
                 Reason.UNGROUNDED_ANSWER, "cited rows carry no source permalink", steps, near
             )
         return Answer(text.strip(), sources, rows, attempt.sparql, near, steps)
+
+
+def _sourced(rows: list[dict[str, str | None]]) -> bool:
+    """Whether any row holds a source permalink an answer could cite."""
+    return any(v and v.startswith(_PERMALINK_PREFIX) for r in rows for v in r.values())
 
 
 def _scoped(query: str) -> bool:
