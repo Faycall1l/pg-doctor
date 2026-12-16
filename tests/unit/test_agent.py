@@ -135,9 +135,11 @@ def test_config_from_env() -> None:
             "PGD_LLM_API_KEY": "k",
             "PGD_LLM_MODEL": "m",
             "PGD_LLM_JSON_MODE": "0",
+            "PGD_LLM_ATTEMPTS": "8",
         }
     )
     assert (c.base_url, c.json_mode, c.temperature) == ("http://x/v1", False, 0.0)
+    assert c.attempts == 8
     assert c.extra_body == {}
 
 
@@ -204,6 +206,28 @@ def test_client_retries_server_errors_not_client_errors(
     failures.append(401)
     with pytest.raises(LlmError, match="HTTP 401"):
         client.complete([Message("user", "hi")])
+
+
+def test_client_retries_errors_while_reading_the_body(
+    server: tuple[str, list[dict[str, Any]], list[int]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import ssl
+    import urllib.request
+
+    url, _, _ = server
+    real = urllib.request.urlopen
+    calls: list[int] = []
+
+    def flaky(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 1:
+            raise ssl.SSLError("record layer failure")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(urllib.request, "urlopen", flaky)
+    client = OpenAICompatibleClient(LlmConfig(url, "k", "m"), backoff=0)
+    assert client.complete([Message("user", "hi")]) == '{"ok": true}'
+    assert len(calls) == 2
 
 
 # --- grounding --------------------------------------------------------------
