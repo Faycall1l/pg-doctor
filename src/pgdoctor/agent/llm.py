@@ -7,6 +7,7 @@ changing environment variables. Inference is always remote (AGENTS.md).
 
 from __future__ import annotations
 
+import http.client
 import json
 import os
 import re
@@ -130,7 +131,9 @@ class OpenAICompatibleClient:
                     detail = e.read().decode(errors="replace")[:500]
                     raise LlmError(f"HTTP {e.code}: {detail}") from e
                 last = e
-            except (urllib.error.URLError, TimeoutError) as e:
+            except (OSError, http.client.HTTPException) as e:
+                # URLError and timeouts, but also failures while reading the
+                # body (TLS record errors, dropped connections, short reads).
                 last = e
             except (KeyError, IndexError, json.JSONDecodeError) as e:
                 raise LlmError(f"unexpected response shape: {e}") from e

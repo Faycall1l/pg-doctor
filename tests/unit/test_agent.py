@@ -208,6 +208,28 @@ def test_client_retries_server_errors_not_client_errors(
         client.complete([Message("user", "hi")])
 
 
+def test_client_retries_errors_while_reading_the_body(
+    server: tuple[str, list[dict[str, Any]], list[int]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import ssl
+    import urllib.request
+
+    url, _, _ = server
+    real = urllib.request.urlopen
+    calls: list[int] = []
+
+    def flaky(*args: Any, **kwargs: Any) -> Any:
+        calls.append(1)
+        if len(calls) == 1:
+            raise ssl.SSLError("record layer failure")
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(urllib.request, "urlopen", flaky)
+    client = OpenAICompatibleClient(LlmConfig(url, "k", "m"), backoff=0)
+    assert client.complete([Message("user", "hi")]) == '{"ok": true}'
+    assert len(calls) == 2
+
+
 # --- grounding --------------------------------------------------------------
 
 
