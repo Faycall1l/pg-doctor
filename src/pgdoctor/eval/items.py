@@ -40,6 +40,7 @@ class Item:
     gold_values: tuple[str, ...] = ()  # each must appear in the cited rows
     gold_sources: tuple[str, ...] = ()  # at least one must be among the cited sources
     pair: str | None = None  # id of the version-trap twin
+    origin: str | None = None  # template question a free-form question was rewritten from
 
     def to_json(self) -> str:
         d = asdict(self)
@@ -60,6 +61,7 @@ class Item:
             gold_values=tuple(d["gold_values"]),
             gold_sources=tuple(d["gold_sources"]),
             pair=d["pair"],
+            origin=d.get("origin"),
         )
 
 
