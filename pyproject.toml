@@ -13,10 +13,15 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
+# Connect diagnostics to a server directly; without it, pass a psql CSV export.
+live = [
+    "psycopg[binary]>=3.2",
+]
 dev = [
     "pytest>=8.3",
     "ruff>=0.8",
     "mypy>=1.13",
+    "psycopg[binary]>=3.2",
 ]
 
 [build-system]
@@ -47,9 +52,10 @@ files = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = "-q --strict-markers -m 'not network'"
+addopts = "-q --strict-markers -m 'not network and not live'"
 markers = [
     "network: needs internet access (skipped in the default run)",
+    "live: needs a PostgreSQL server in PGD_TEST_DSN (skipped in the default run)",
 ]
 
 [tool.pyright]
