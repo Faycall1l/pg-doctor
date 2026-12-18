@@ -14,6 +14,7 @@ from pgdoctor.kg.snapshots import (
     Snapshot,
     build_histories,
     default_entities,
+    enum_label_entities,
     guc_entities,
     old_name_entities,
     sqlstate_entities,
@@ -61,7 +62,7 @@ def _only(snapshot: Snapshot, keys: set[str] | None) -> Snapshot:
 @cache
 def built(keys: frozenset[str] | None = None) -> Graph:
     selected = set(keys) if keys is not None else None
-    params, defaults, old_names = [], [], []
+    params, defaults, old_names, labels = [], [], [], []
     for tag, path in GUC_FILES.items():
         text = (FIXTURES / f"{Path(path).name}.{tag}").read_text()
         records = parse_guc(text, tag, path)
@@ -72,6 +73,7 @@ def built(keys: frozenset[str] | None = None) -> Graph:
         if path in GUC_C_PATHS:
             symbols.add(*parse_symbols(text, tag, path))
         defaults.append(Snapshot(version, source, default_entities(records, symbols)[0]))
+        labels.append(Snapshot(version, source, enum_label_entities(records, symbols)))
         if path == GUC_C_PATHS[0]:  # only the 9.6.24 fixture is a guc.c
             names = old_name_entities(parse_old_names(text, tag))
             old_names.append(Snapshot(version, Provenance(path, tag), names))
@@ -88,12 +90,14 @@ def built(keys: frozenset[str] | None = None) -> Graph:
     params = [_only(s, selected) for s in params]
     defaults = [_only(s, selected) for s in defaults]
     old_names = [_only(s, selected) for s in old_names]
+    labels = [_only(s, selected) for s in labels]
     codes = [_only(s, selected) for s in codes]
     g = new_graph()
     add_releases(g, RELEASES)
     add_histories(g, PARAMETER, build_histories(params), RELEASES)
     add_histories(g, PARAMETER, build_histories(defaults), RELEASES, presence=False)
     add_histories(g, PARAMETER, build_histories(old_names), RELEASES, presence=False)
+    add_histories(g, PARAMETER, build_histories(labels), RELEASES, presence=False)
     add_histories(g, SQLSTATE, build_histories(codes), RELEASES)
     return g
 

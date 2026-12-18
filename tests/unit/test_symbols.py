@@ -2,7 +2,7 @@ from pathlib import Path
 
 from pgdoctor.core.provenance import Provenance
 from pgdoctor.sources.guc import GUC_C_PATHS, Alternative, Expr, GucParameter, GucType, parse_guc
-from pgdoctor.sources.symbols import SymbolTable, parse_symbols, resolve_default
+from pgdoctor.sources.symbols import SymbolTable, enum_options, parse_symbols, resolve_default
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "postgres"
 
@@ -168,3 +168,19 @@ def test_macro_defined_only_under_a_condition_keeps_the_outside_value() -> None:
         Alternative("!((!defined(PG_KRB_SRVTAB)))", "PG_KRB_SRVTAB"),
     )
     assert r.unresolved == {"PG_KRB_SRVTAB"}
+
+
+def test_enum_options_include_hidden_entries_and_honour_an_offset() -> None:
+    path = GUC_C_PATHS[1]
+    text = (FIXTURES / "guc_tables.c.REL_18_7").read_text()
+    t = table((path, text))
+    params = {p.name: p for p in parse_guc(text, "REL_18_7", path)}
+    labels = [e.label for e in enum_options(params["wal_compression"], t)]
+    assert "off" in labels
+    assert any(e.hidden for e in enum_options(params["wal_compression"], t))
+    # ssl_protocol_versions_info + 1: the empty "any" entry is skipped.
+    minimum = [e.label for e in enum_options(params["ssl_min_protocol_version"], t)]
+    maximum = [e.label for e in enum_options(params["ssl_max_protocol_version"], t)]
+    assert maximum[0] == ""
+    assert minimum == maximum[1:]
+    assert enum_options(params["work_mem"], t) == []

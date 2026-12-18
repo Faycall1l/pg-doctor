@@ -22,7 +22,7 @@ from pgdoctor.core.versions import PgVersion
 from pgdoctor.kg.history import Observation, Run, runs
 from pgdoctor.sources.errcodes import SqlState
 from pgdoctor.sources.guc import GucParameter, OldName
-from pgdoctor.sources.symbols import SymbolTable, resolve_default
+from pgdoctor.sources.symbols import SymbolTable, enum_options, resolve_default
 
 __all__ = [
     "Entity",
@@ -31,6 +31,7 @@ __all__ = [
     "SnapshotError",
     "build_histories",
     "default_entities",
+    "enum_label_entities",
     "guc_entities",
     "old_name_entities",
     "sqlstate_entities",
@@ -135,6 +136,26 @@ def default_entities(
         unresolved |= r.unresolved
         out[p.name] = Entity({"default": r.value}, r.evidence or p.provenance)
     return out, unresolved
+
+
+def enum_label_entities(records: Iterable[GucParameter], symbols: SymbolTable) -> dict[str, Entity]:
+    """The values each enum parameter accepts, with its option table as evidence.
+
+    Hidden entries are included: the server accepts them (`on` for
+    `password_encryption` up to 13). Enum parameters whose table is not in the
+    symbol files are absent.
+    """
+    out: dict[str, Entity] = {}
+    for p in records:
+        entries = enum_options(p, symbols)
+        if not entries:
+            continue
+        first, last = entries[0].provenance, entries[-1].provenance
+        assert first.line_start is not None
+        assert last.line_start is not None
+        span = Provenance.lines(first.path, first.ref, first.line_start, last.line_start)
+        out[p.name] = Entity(_members("enum_label", (e.label for e in entries)), span)
+    return out
 
 
 def old_name_entities(records: Iterable[OldName]) -> dict[str, Entity]:

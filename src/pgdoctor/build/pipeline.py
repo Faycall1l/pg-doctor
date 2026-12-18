@@ -15,6 +15,7 @@ from pgdoctor.kg.snapshots import (
     Snapshot,
     build_histories,
     default_entities,
+    enum_label_entities,
     guc_entities,
     old_name_entities,
     sqlstate_entities,
@@ -47,13 +48,14 @@ class Snapshots:
     parameters: list[Snapshot]
     defaults: list[Snapshot]
     old_names: list[Snapshot]
+    enum_labels: list[Snapshot]
     sqlstates: list[Snapshot]
     unresolved: dict[str, list[str]]
 
 
 def snapshots(cache: ArtifactCache, releases: Sequence[Release]) -> Snapshots:
     """Parameter, resolved-default and SQLSTATE snapshots of every release."""
-    params, defaults, old_names, codes = [], [], [], []
+    params, defaults, old_names, labels, codes = [], [], [], [], []
     unresolved: dict[str, list[str]] = {}
     for r in releases:
         guc = next(
@@ -65,8 +67,12 @@ def snapshots(cache: ArtifactCache, releases: Sequence[Release]) -> Snapshots:
         path, artifact = guc
         records = parse_guc(artifact.text, r.tag, path)
         params.append(Snapshot(r.version, Provenance(path, r.tag), guc_entities(records)))
-        entities, missing = default_entities(records, _symbols(cache, r))
+        symbols = _symbols(cache, r)
+        entities, missing = default_entities(records, symbols)
         defaults.append(Snapshot(r.version, Provenance(path, r.tag), entities))
+        labels.append(
+            Snapshot(r.version, Provenance(path, r.tag), enum_label_entities(records, symbols))
+        )
         for name in missing:
             unresolved.setdefault(name, []).append(r.tag)
         guc_c = cache.get(r.commit, GUC_C_PATHS[0])
@@ -89,7 +95,7 @@ def snapshots(cache: ArtifactCache, releases: Sequence[Release]) -> Snapshots:
                 sqlstate_entities(parse_errcodes(errcodes.text, r.tag)),
             )
         )
-    return Snapshots(params, defaults, old_names, codes, unresolved)
+    return Snapshots(params, defaults, old_names, labels, codes, unresolved)
 
 
 def _symbols(cache: ArtifactCache, release: Release) -> SymbolTable:
@@ -112,5 +118,6 @@ def build_graph(cache: ArtifactCache, releases: Sequence[Release]) -> BuildResul
     # Presence of parameters is stated by the GUC tables, not by the defaults.
     add_histories(g, PARAMETER, build_histories(snaps.defaults), releases, presence=False)
     add_histories(g, PARAMETER, build_histories(snaps.old_names), releases, presence=False)
+    add_histories(g, PARAMETER, build_histories(snaps.enum_labels), releases, presence=False)
     add_histories(g, SQLSTATE, code_histories, releases)
     return BuildResult(g, len(param_histories), len(code_histories), snaps.unresolved)

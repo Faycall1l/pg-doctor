@@ -195,6 +195,8 @@ pgd:maxValue a pgd:Aspect ; rdfs:label "maximum"@en .
 pgd:enumOptions a pgd:Aspect ; rdfs:label "enum options table"@en .
 pgd:buildCondition a pgd:Aspect ; rdfs:label "build condition"@en ;
     rdfs:comment "Preprocessor condition under which the parameter is compiled in at all."@en .
+pgd:enumLabel a pgd:Aspect ; rdfs:label "accepted enum value"@en ;
+    rdfs:comment "A value an enum parameter accepts, hidden aliases included (its config_enum_entry table); set-valued, see pgd:member."@en .
 pgd:oldName a pgd:Aspect ; rdfs:label "accepted old name"@en ;
     rdfs:comment "A former name the server still maps to this parameter (guc.c map_old_guc_names); set-valued, see pgd:member."@en .
 pgd:flag a pgd:Aspect ; rdfs:label "flag"@en ;
