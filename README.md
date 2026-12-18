@@ -35,7 +35,9 @@ BM25 retrieval over the same sources. Release notes and reference docs are
 not ingested yet. Diagnostics on five stock servers (12 to 18): no disagreement
 on existence or context, one on defaults (a packaging patch), and the upgrade
 check from 12.22 to 18.7 matches the real servers' removed parameters and
-default changes exactly (`docs/research/EXPERIMENTS.md`). `CHANGELOG.md` lists
+default changes exactly. Upgrade trials with changed configurations, judged by
+whether the newer server starts: 4 of 4 rejected settings predicted, with no
+false alarm, on a held-out 10 to 13 set (`docs/research/EXPERIMENTS.md`). `CHANGELOG.md` lists
 what works; nothing else is implied.
 
 ## Development
