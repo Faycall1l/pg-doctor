@@ -17,7 +17,7 @@ The fragment is included from postgresql.conf by an init script, so the
 temporary server the image runs during initdb never reads it; the first
 real start does.
 
-    uv run python scripts/upgrade_trial.py [--old 12] [--new 18] [--out bench/upgrade]
+    uv run python scripts/upgrade_trial.py [--old 12] [--new 18] [--scenarios DIR] [--out DIR]
 
 Needs Docker and the built graph.
 """
@@ -171,6 +171,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--old", default="12")
     parser.add_argument("--new", default="18")
     parser.add_argument("--out", type=Path, default=ROOT / "bench" / "upgrade")
+    parser.add_argument("--scenarios", type=Path, help="default: OUT/scenarios")
     args = parser.parse_args(argv)
 
     out: Path = args.out
@@ -180,7 +181,7 @@ def main(argv: list[str] | None = None) -> int:
     store = GraphStore.from_ntriples([GRAPH])
 
     outcomes = []
-    for scenario in sorted((out / "scenarios").glob("*.conf")):
+    for scenario in sorted((args.scenarios or out / "scenarios").glob("*.conf")):
         o = trial(store, scenario, args.old, args.new, out)
         outcomes.append(o)
         print(
