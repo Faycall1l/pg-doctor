@@ -1,6 +1,8 @@
 """Command line for the benchmark.
 
     python -m pgdoctor.eval generate [--graph G] [--out bench/items.v1.jsonl] [--seed 1]
+    python -m pgdoctor.eval freeform --exclude bench/items.v1.jsonl --out bench/items.v2.jsonl
+        [--seed 2]
     python -m pgdoctor.eval run --split dev --out bench/runs/NAME.jsonl
         [--system pg-doctor|closed-book|rag|rag-versioned] [--items I] [--graph G] [--corpus C]
     python -m pgdoctor.eval extract bench/runs/NAME.jsonl   # value extraction for value accuracy
@@ -17,12 +19,14 @@ import json
 import subprocess
 import sys
 from collections import Counter
+from dataclasses import replace
 from pathlib import Path
 from typing import Any
 
 from pgdoctor.agent.llm import ChatModel, LlmConfig, LlmError, OpenAICompatibleClient
 from pgdoctor.agent.loop import Agent
 from pgdoctor.eval.compare import compare
+from pgdoctor.eval.freeform import STYLES, rewrite
 from pgdoctor.eval.generate import generate
 from pgdoctor.eval.items import Expect, Item, load_items, save_items
 from pgdoctor.eval.run import load_records, run
@@ -70,6 +74,11 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--graph", type=Path, default=DEFAULT_GRAPH)
     g.add_argument("--out", type=Path, default=DEFAULT_ITEMS)
     g.add_argument("--seed", type=int, default=1)
+    f = sub.add_parser("freeform", help="mint items on unused subjects and rewrite them")
+    f.add_argument("--graph", type=Path, default=DEFAULT_GRAPH)
+    f.add_argument("--exclude", type=Path, required=True, help="item set whose subjects to avoid")
+    f.add_argument("--out", type=Path, required=True)
+    f.add_argument("--seed", type=int, default=2)
     r = sub.add_parser("run")
     r.add_argument("--items", type=Path, default=DEFAULT_ITEMS)
     r.add_argument("--graph", type=Path, default=DEFAULT_GRAPH)
@@ -103,6 +112,9 @@ def main(argv: list[str] | None = None) -> int:
         for (kind, split), n in sorted(counts.items()):
             print(f"  {kind:<22}{split:<5}{n}")
         return 0
+
+    if args.command == "freeform":
+        return _freeform(args.graph, args.exclude, args.out, args.seed)
 
     if args.command == "extract":
         return _extract(args.results, load_items(args.items))
@@ -177,6 +189,37 @@ def _value_flags(results: Path, items: list[Item]) -> dict[str, bool]:
         for i in items
         if i.expect is Expect.ANSWER and i.id in answered
     }
+
+
+def _freeform(graph: Path, exclude: Path, out: Path, seed: int) -> int:
+    """Write a held-out set of rewritten items (resumable; every item is test)."""
+    try:
+        model = OpenAICompatibleClient(LlmConfig.from_env())
+    except LlmError as e:
+        print(f"error: {e}", file=sys.stderr)
+        return 2
+    used = frozenset(i.subject for i in load_items(exclude))
+    minted = generate(GraphStore.from_ntriples([graph]), seed=seed, exclude=used)
+    done = {i.id for i in load_items(out)} if out.exists() else set()
+    tried = out.with_suffix(".dropped.txt")
+    dropped = set(tried.read_text().split()) if tried.exists() else set()
+    for n, item in enumerate(minted):
+        if item.id in done or item.id in dropped:
+            continue
+        try:
+            new = rewrite(model, replace(item, split="test"), STYLES[n % len(STYLES)])
+        except LlmError as e:
+            print(f"error at {item.id}: {e} (rerun to resume)", file=sys.stderr)
+            return 1
+        if new is None:
+            with tried.open("a") as f:
+                f.write(item.id + "\n")
+            print(f"dropped {item.id}")
+            continue
+        with out.open("a") as f:
+            f.write(new.to_json() + "\n")
+        print(f"{item.id:<26}{new.question[:90]}")
+    return 0
 
 
 def _values_path(results: Path) -> Path:

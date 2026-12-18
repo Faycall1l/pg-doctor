@@ -160,9 +160,12 @@ def _sample(rng: random.Random, pool: Sequence[T], n: int) -> list[T]:
     return rng.sample(list(pool), min(n, len(pool)))
 
 
-def generate(store: GraphStore, seed: int = 1) -> list[Item]:
+def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozenset()) -> list[Item]:
+    """Mint items from graph statements; subjects in `exclude` are not used, so a
+    new item set can be kept disjoint from an earlier one."""
     rng = random.Random(seed)
-    statements = _load(store)
+    every = _load(store)
+    statements = [s for s in every if s.subject not in exclude]
     releases = _releases(store)
     index = {v: i for i, v in enumerate(releases)}
     b = _Builder(rng)
@@ -310,10 +313,14 @@ def generate(store: GraphStore, seed: int = 1) -> list[Item]:
         )
 
     # Must abstain: names that are not subjects.
-    known = {s.subject.lower() for s in statements} | {(s.value or "").lower() for s in names}
+    known = (
+        {s.subject.lower() for s in every}
+        | {(s.value or "").lower() for s in every if s.aspect == "conditionName"}
+        | {x.lower() for x in exclude}
+    )
     params = sorted({s.subject for s in statements if s.kind == "parameter"})
     fakes: list[str] = []
-    while len(fakes) < QUOTAS[Kind.UNKNOWN_SUBJECT]:
+    while params and len(fakes) < QUOTAS[Kind.UNKNOWN_SUBJECT]:
         base = rng.choice(params).split("_")
         fake = "_".join([*base[: max(1, len(base) - 1)], rng.choice(_SUFFIXES)])
         if fake.lower() not in known and fake not in fakes:
@@ -334,7 +341,7 @@ def generate(store: GraphStore, seed: int = 1) -> list[Item]:
     # Must abstain: versions outside the ingested releases.
     outside = [PgVersion.parse(v) for v in ("8.4.22", "9.4.26", "9.5.25", "20.0", "20.2")]
     defaults_pool = sorted({s.subject for s in pick("bootValue", "parameter")})
-    for _ in range(QUOTAS[Kind.VERSION_NOT_COVERED]):
+    for _ in range(QUOTAS[Kind.VERSION_NOT_COVERED] if defaults_pool else 0):
         x = rng.choice(defaults_pool)
         b.add(
             Kind.VERSION_NOT_COVERED,

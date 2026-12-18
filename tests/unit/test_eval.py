@@ -1,3 +1,4 @@
+import json
 from functools import cache
 from pathlib import Path
 
@@ -5,6 +6,7 @@ import pytest
 from support import small_store
 
 from pgdoctor.agent.grounding import Lexicon
+from pgdoctor.agent.llm import Message
 from pgdoctor.eval.generate import generate
 from pgdoctor.eval.items import Expect, Item, Kind, load_items, save_items
 from pgdoctor.eval.run import load_records
@@ -189,3 +191,71 @@ def test_extract_unreadable_reply_is_no_value() -> None:
             return "not json"
 
     assert extract(Garbled(), ITEM, "The default is 10.") == "none"
+
+
+# --- free-form rewrites -------------------------------------------------------
+
+
+class _Script:
+    """A chat model that replies from a list and records what it was sent."""
+
+    def __init__(self, *questions: str) -> None:
+        self.replies = [json.dumps({"question": q}) for q in questions]
+        self.calls: list[list[Message]] = []
+
+    def complete(self, messages: list[Message]) -> str:
+        self.calls.append(list(messages))
+        return self.replies.pop(0)
+
+
+def _templated(
+    kind: Kind, question: str, gold: tuple[str, ...], expect: Expect = Expect.ANSWER
+) -> Item:
+    return Item("x-001", "test", kind, question, "17.2", expect, "wal_keep_size", gold_values=gold)
+
+
+def test_freeform_anchors_are_identifiers_and_version() -> None:
+    from pgdoctor.eval.freeform import anchors
+
+    item = _templated(
+        Kind.CODE_BY_CONDITION,
+        "What error code does PostgreSQL 17.2 use for undefined_table?",
+        ("42P01",),
+    )
+    assert anchors(item) == ["undefined_table", "17.2"]
+
+
+def test_freeform_checks_reject_lost_anchors_and_leaked_gold() -> None:
+    from pgdoctor.eval.freeform import problem
+
+    item = _templated(
+        Kind.DEFAULT, "What default value does wal_keep_size have in PostgreSQL 17.2?", ("0",)
+    )
+    assert problem(item, "what's the default for wal_keep_size on pg 17.2?") is None
+    assert "17.2" in (problem(item, "default of wal_keep_size on pg 17?") or "")
+    assert "gives away" in (problem(item, "is wal_keep_size 0 by default on 17.2?") or "")
+    copied = "What default value does wal_keep_size have in PostgreSQL 17.2 ?"
+    assert "too close" in (problem(item, copied) or "")
+    # Version digits are not a leak of the value 0.
+    assert problem(item, "wal_keep_size default in 17.2 (upgrading from 10.0)?") is None
+
+
+def test_freeform_rewrite_retries_then_drops() -> None:
+    from pgdoctor.eval.freeform import rewrite
+
+    item = _templated(
+        Kind.DEFAULT, "What default value does wal_keep_size have in PostgreSQL 17.2?", ("0",)
+    )
+    good = _Script("lost a setting", "wal_keep_size default on 17.2?")
+    new = rewrite(good, item, "terse")
+    assert new is not None
+    assert (new.question, new.origin) == ("wal_keep_size default on 17.2?", item.question)
+    assert "must contain" in good.calls[1][-1].content
+    assert rewrite(_Script("no", "no", "no"), item, "terse") is None
+
+
+def test_generate_excludes_subjects() -> None:
+    first = generate(small_store(), seed=1)
+    used = frozenset(i.subject for i in first if i.expect is Expect.ANSWER)
+    second = generate(small_store(), seed=1, exclude=used)
+    assert not {i.subject for i in second if i.expect is Expect.ANSWER} & used
