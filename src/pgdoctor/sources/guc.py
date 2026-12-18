@@ -48,9 +48,11 @@ __all__ = [
     "GucParameter",
     "GucSyntaxError",
     "GucType",
+    "OldName",
     "parse_guc",
     "parse_guc_c",
     "parse_guc_dat",
+    "parse_old_names",
 ]
 
 GUC_C_PATHS = (
@@ -413,3 +415,34 @@ def _c_expr(source: str, line: int) -> str:
         return render(tokenize(source))
     except CSyntaxError as e:
         raise GucSyntaxError(f"line {line}: {e}") from None
+
+
+# --- old names ----------------------------------------------------------------
+
+_OLD_NAMES = re.compile(r"map_old_guc_names\[\]\s*=\s*\{(.*?)\};", re.S)
+
+
+@dataclass(frozen=True, slots=True)
+class OldName:
+    """A name the server still accepts for a parameter (`sort_mem` for `work_mem`)."""
+
+    old: str
+    current: str
+    provenance: Provenance
+
+
+def parse_old_names(text: str, ref: str, path: str = GUC_C_PATHS[0]) -> list[OldName]:
+    """The pairs of guc.c's `map_old_guc_names`; empty if the file has none."""
+    m = _OLD_NAMES.search(text)
+    if m is None:
+        return []
+    first_line = text.count("\n", 0, m.start(1)) + 1
+    out: list[OldName] = []
+    for offset, line in enumerate(m[1].splitlines()):
+        names = re.findall(r'"(\w+)"', line)
+        if len(names) == 2:
+            no = first_line + offset
+            out.append(OldName(names[0], names[1], Provenance.lines(path, ref, no)))
+        elif names:
+            raise GucSyntaxError(f"{path}:{first_line + offset}: expected one pair per line")
+    return out

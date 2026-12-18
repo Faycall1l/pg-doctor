@@ -1,12 +1,26 @@
+from dataclasses import replace
+from functools import cache
 from pathlib import Path
 
 import pytest
-from support import small_store
+from support import built, small_store
 
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.diagnostics.agreement import agreement
-from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
-from pgdoctor.diagnostics.settings import ServerSnapshot, read_csv
+from pgdoctor.diagnostics.facts import (
+    Fact,
+    Status,
+    coverage,
+    enum_labels,
+    old_names,
+    parameter_facts,
+)
+from pgdoctor.diagnostics.settings import (
+    FileSetting,
+    ServerSnapshot,
+    read_csv,
+    read_file_settings_csv,
+)
 from pgdoctor.diagnostics.upgrade import Kind, Severity, UpgradeReport, upgrade_report
 from pgdoctor.diagnostics.values import (
     CONTEXTS,
@@ -15,6 +29,7 @@ from pgdoctor.diagnostics.values import (
     matching_condition,
     same_value,
 )
+from pgdoctor.kg.store import GraphStore
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "diagnostics"
 
@@ -274,3 +289,75 @@ def test_build_constants_come_from_the_server() -> None:
     assert bind("((1024 * 1024) / XLOG_BLCKSZ)", constants) == "((1024 * 1024) / 8192)"
     assert same_value(bind("((1024 * 1024) / XLOG_BLCKSZ)", constants), "128") is True
     assert bind("BLCKSZ_EXTRA", constants) == "BLCKSZ_EXTRA"
+
+
+def test_old_names_accepted_at_a_version() -> None:
+    store = GraphStore.from_ntriples([built().serialize(format="nt", encoding="utf-8")])
+    found = old_names(store, ["sort_mem", "work_mem", "nope"], PgVersion.parse("9.6.24"))
+    assert set(found) == {"sort_mem"}
+    current, sources = found["sort_mem"]
+    assert current == "work_mem"
+    assert sources[0].endswith("guc.c#L3836")
+
+
+@cache
+def full_store() -> GraphStore:
+    return GraphStore.from_ntriples([built().serialize(format="nt", encoding="utf-8")])
+
+
+def test_enum_labels_include_hidden_aliases() -> None:
+    v = PgVersion.parse("18.7")
+    names = ["constraint_exclusion", "password_encryption", "work_mem"]
+    found = enum_labels(full_store(), names, v)
+    assert {"partition", "on", "yes", "1"} <= found["constraint_exclusion"][0]  # yes, 1 hidden
+    assert found["password_encryption"][0] == {"md5", "scram-sha-256"}
+    assert "work_mem" not in found  # not an enum
+
+
+def written(name: str, value: str, line: int = 3) -> FileSetting:
+    row = {
+        "sourcefile": "/etc/postgresql/postgresql.conf", "sourceline": str(line),
+        "name": name, "setting": value, "applied": "t", "error": "",
+    }  # fmt: skip
+    return FileSetting.from_row(row)
+
+
+def test_a_written_value_the_target_rejects_blocks_startup() -> None:
+    rows = [setting("password_encryption", "configuration file", boot_val="md5")]
+    snap = replace(
+        ServerSnapshot.from_rows(rows),
+        file_settings=(
+            written("password_encryption", "md5", 2),
+            written("Password_Encryption", "on"),
+        ),
+    )
+    report = upgrade_report(full_store(), snap, PgVersion.parse("18.7"))
+    assert report.values_checked
+    (f,) = [f for f in report.findings if f.kind is Kind.INVALID_VALUE]
+    assert f.severity is Severity.BLOCKING
+    assert "'on'" in f.detail
+    assert "line 3" in f.detail  # the later line is the one that takes effect
+
+
+def test_accepted_values_pass_case_insensitively() -> None:
+    rows = [setting("password_encryption", "configuration file", boot_val="md5")]
+    snap = replace(
+        ServerSnapshot.from_rows(rows), file_settings=(written("password_encryption", "MD5"),)
+    )
+    report = upgrade_report(full_store(), snap, PgVersion.parse("18.7"))
+    assert [f for f in report.findings if f.kind is Kind.INVALID_VALUE] == []
+
+
+def test_file_settings_csv(tmp_path: Path) -> None:
+    path = tmp_path / "files.csv"
+    path.write_text(
+        "sourcefile,sourceline,name,setting,applied,error\n"
+        "/etc/postgresql.conf,7,wal_level,replica,t,\n"
+    )
+    (f,) = read_file_settings_csv(path)
+    assert (f.name, f.setting, f.sourceline, f.applied, f.error) == (
+        "wal_level", "replica", 7, True, None
+    )  # fmt: skip
+    (tmp_path / "bad.csv").write_text("name,setting\nx,1\n")
+    with pytest.raises(ValueError, match="missing columns"):
+        read_file_settings_csv(tmp_path / "bad.csv")

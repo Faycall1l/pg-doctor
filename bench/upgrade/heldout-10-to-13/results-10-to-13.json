@@ -1,0 +1,90 @@
+[
+  {
+    "scenario": "logging-10",
+    "old": "10",
+    "new": "13.23",
+    "predicted_blocking": [
+      "client_min_messages"
+    ],
+    "predicted_other": [
+      "default_changed:autovacuum_vacuum_cost_delay",
+      "default_changed:extra_float_digits",
+      "default_changed:wal_segment_size",
+      "patched_default:unix_socket_directories",
+      "removed:replacement_sort_tuples",
+      "removed:wal_keep_segments"
+    ],
+    "rejected": [
+      "client_min_messages"
+    ],
+    "rounds": 2,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  },
+  {
+    "scenario": "memory-10",
+    "old": "10",
+    "new": "13.23",
+    "predicted_blocking": [
+      "dynamic_shared_memory_type",
+      "replacement_sort_tuples"
+    ],
+    "predicted_other": [
+      "default_changed:autovacuum_vacuum_cost_delay",
+      "default_changed:extra_float_digits",
+      "default_changed:wal_segment_size",
+      "patched_default:unix_socket_directories",
+      "removed:wal_keep_segments"
+    ],
+    "rejected": [
+      "dynamic_shared_memory_type",
+      "replacement_sort_tuples"
+    ],
+    "rounds": 3,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  },
+  {
+    "scenario": "misc-10",
+    "old": "10",
+    "new": "13.23",
+    "predicted_blocking": [],
+    "predicted_other": [
+      "default_changed:autovacuum_vacuum_cost_delay",
+      "default_changed:extra_float_digits",
+      "default_changed:wal_segment_size",
+      "patched_default:unix_socket_directories",
+      "removed:replacement_sort_tuples",
+      "removed:wal_keep_segments"
+    ],
+    "rejected": [],
+    "rounds": 1,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  },
+  {
+    "scenario": "replication-10",
+    "old": "10",
+    "new": "13.23",
+    "predicted_blocking": [
+      "wal_keep_segments"
+    ],
+    "predicted_other": [
+      "default_changed:autovacuum_vacuum_cost_delay",
+      "default_changed:extra_float_digits",
+      "default_changed:wal_segment_size",
+      "patched_default:unix_socket_directories",
+      "removed:replacement_sort_tuples"
+    ],
+    "rejected": [
+      "wal_keep_segments"
+    ],
+    "rounds": 2,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  }
+]

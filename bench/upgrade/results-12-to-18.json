@@ -1,0 +1,231 @@
+[
+  {
+    "scenario": "developer-flags",
+    "old": "12",
+    "new": "18.7",
+    "predicted_blocking": [
+      "force_parallel_mode",
+      "operator_precedence_warning",
+      "trace_recovery_messages"
+    ],
+    "predicted_other": [
+      "default_changed:checkpoint_completion_target",
+      "default_changed:effective_io_concurrency",
+      "default_changed:log_autovacuum_min_duration",
+      "default_changed:log_checkpoints",
+      "default_changed:log_connections",
+      "default_changed:password_encryption",
+      "default_changed:ssl_min_protocol_version",
+      "default_changed:vacuum_cost_page_miss",
+      "patched_default:unix_socket_directories",
+      "removed:db_user_namespace",
+      "removed:lc_collate",
+      "removed:lc_ctype",
+      "removed:old_snapshot_threshold",
+      "removed:promote_trigger_file",
+      "removed:stats_temp_directory",
+      "removed:vacuum_cleanup_index_scale_factor",
+      "removed:vacuum_defer_cleanup_age",
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
+    ],
+    "rejected": [
+      "force_parallel_mode",
+      "operator_precedence_warning",
+      "trace_recovery_messages"
+    ],
+    "rounds": 2,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  },
+  {
+    "scenario": "replication-primary",
+    "old": "12",
+    "new": "18.7",
+    "predicted_blocking": [
+      "wal_keep_segments"
+    ],
+    "predicted_other": [
+      "default_changed:checkpoint_completion_target",
+      "default_changed:effective_io_concurrency",
+      "default_changed:log_autovacuum_min_duration",
+      "default_changed:log_checkpoints",
+      "default_changed:log_connections",
+      "default_changed:password_encryption",
+      "default_changed:ssl_min_protocol_version",
+      "default_changed:vacuum_cost_page_miss",
+      "patched_default:unix_socket_directories",
+      "removed:db_user_namespace",
+      "removed:force_parallel_mode",
+      "removed:lc_collate",
+      "removed:lc_ctype",
+      "removed:old_snapshot_threshold",
+      "removed:operator_precedence_warning",
+      "removed:promote_trigger_file",
+      "removed:stats_temp_directory",
+      "removed:trace_recovery_messages",
+      "removed:vacuum_cleanup_index_scale_factor",
+      "removed:vacuum_defer_cleanup_age",
+      "renamed:ssl_ecdh_curve"
+    ],
+    "rejected": [
+      "wal_keep_segments"
+    ],
+    "rounds": 2,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  },
+  {
+    "scenario": "security-legacy",
+    "old": "12",
+    "new": "18.7",
+    "predicted_blocking": [
+      "db_user_namespace",
+      "password_encryption"
+    ],
+    "predicted_other": [
+      "default_changed:checkpoint_completion_target",
+      "default_changed:effective_io_concurrency",
+      "default_changed:log_autovacuum_min_duration",
+      "default_changed:log_checkpoints",
+      "default_changed:log_connections",
+      "default_changed:vacuum_cost_page_miss",
+      "patched_default:unix_socket_directories",
+      "removed:force_parallel_mode",
+      "removed:lc_collate",
+      "removed:lc_ctype",
+      "removed:old_snapshot_threshold",
+      "removed:operator_precedence_warning",
+      "removed:promote_trigger_file",
+      "removed:stats_temp_directory",
+      "removed:trace_recovery_messages",
+      "removed:vacuum_cleanup_index_scale_factor",
+      "removed:vacuum_defer_cleanup_age",
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
+    ],
+    "rejected": [
+      "db_user_namespace",
+      "password_encryption"
+    ],
+    "rounds": 3,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  },
+  {
+    "scenario": "standby-trigger",
+    "old": "12",
+    "new": "18.7",
+    "predicted_blocking": [
+      "promote_trigger_file"
+    ],
+    "predicted_other": [
+      "context_changed:restore_command",
+      "default_changed:checkpoint_completion_target",
+      "default_changed:effective_io_concurrency",
+      "default_changed:log_autovacuum_min_duration",
+      "default_changed:log_checkpoints",
+      "default_changed:log_connections",
+      "default_changed:password_encryption",
+      "default_changed:ssl_min_protocol_version",
+      "default_changed:vacuum_cost_page_miss",
+      "patched_default:unix_socket_directories",
+      "removed:db_user_namespace",
+      "removed:force_parallel_mode",
+      "removed:lc_collate",
+      "removed:lc_ctype",
+      "removed:old_snapshot_threshold",
+      "removed:operator_precedence_warning",
+      "removed:stats_temp_directory",
+      "removed:trace_recovery_messages",
+      "removed:vacuum_cleanup_index_scale_factor",
+      "removed:vacuum_defer_cleanup_age",
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
+    ],
+    "rejected": [
+      "promote_trigger_file"
+    ],
+    "rounds": 2,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  },
+  {
+    "scenario": "statistics-legacy",
+    "old": "12",
+    "new": "18.7",
+    "predicted_blocking": [
+      "old_snapshot_threshold",
+      "stats_temp_directory",
+      "vacuum_cleanup_index_scale_factor",
+      "vacuum_defer_cleanup_age"
+    ],
+    "predicted_other": [
+      "default_changed:checkpoint_completion_target",
+      "default_changed:effective_io_concurrency",
+      "default_changed:log_autovacuum_min_duration",
+      "default_changed:log_checkpoints",
+      "default_changed:log_connections",
+      "default_changed:password_encryption",
+      "default_changed:ssl_min_protocol_version",
+      "default_changed:vacuum_cost_page_miss",
+      "patched_default:unix_socket_directories",
+      "removed:db_user_namespace",
+      "removed:force_parallel_mode",
+      "removed:lc_collate",
+      "removed:lc_ctype",
+      "removed:operator_precedence_warning",
+      "removed:promote_trigger_file",
+      "removed:trace_recovery_messages",
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
+    ],
+    "rejected": [
+      "old_snapshot_threshold",
+      "stats_temp_directory",
+      "vacuum_cleanup_index_scale_factor",
+      "vacuum_defer_cleanup_age"
+    ],
+    "rounds": 2,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  },
+  {
+    "scenario": "tuned-oltp",
+    "old": "12",
+    "new": "18.7",
+    "predicted_blocking": [],
+    "predicted_other": [
+      "default_changed:log_autovacuum_min_duration",
+      "default_changed:log_checkpoints",
+      "default_changed:log_connections",
+      "default_changed:password_encryption",
+      "default_changed:ssl_min_protocol_version",
+      "default_changed:vacuum_cost_page_miss",
+      "patched_default:unix_socket_directories",
+      "removed:db_user_namespace",
+      "removed:force_parallel_mode",
+      "removed:lc_collate",
+      "removed:lc_ctype",
+      "removed:old_snapshot_threshold",
+      "removed:operator_precedence_warning",
+      "removed:promote_trigger_file",
+      "removed:stats_temp_directory",
+      "removed:trace_recovery_messages",
+      "removed:vacuum_cleanup_index_scale_factor",
+      "removed:vacuum_defer_cleanup_age",
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
+    ],
+    "rejected": [],
+    "rounds": 1,
+    "new_started": true,
+    "missed": [],
+    "false_alarms": []
+  }
+]

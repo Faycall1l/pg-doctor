@@ -37,6 +37,7 @@ __all__ = [
     "EnumOption",
     "Resolution",
     "SymbolTable",
+    "enum_options",
     "parse_symbols",
     "resolve_default",
 ]
@@ -176,11 +177,11 @@ def resolve_default(param: GucParameter, table: SymbolTable) -> Resolution:
     unresolved: set[str] = set()
     # Option symbols are labels to look up, not macros to expand
     # (DSM_IMPL_POSIX is #define'd to 1; pg_settings shows "posix").
-    keep = frozenset(e.symbol for e in _options(param, table))
+    keep = frozenset(e.symbol for e in enum_options(param, table))
     for alt in param.boot_val.alternatives:
         for condition, text in _expand(alt.text, table, keep, evidence, unresolved, _MAX_DEPTH):
             if param.type is GucType.ENUM:
-                text = _label(text, _options(param, table), evidence, unresolved)
+                text = _label(text, enum_options(param, table), evidence, unresolved)
             variants.append((_join(alt.condition, condition), text))
     value = Expr.from_variants(variants)
     return Resolution(value, evidence[-1] if evidence else None, frozenset(unresolved))
@@ -230,12 +231,19 @@ def _expand(
     return out
 
 
-def _options(param: GucParameter, table: SymbolTable) -> list[EnumOption]:
-    """The option table of an enum parameter (`ssl_protocol_versions_info + 1` names
-    the table `ssl_protocol_versions_info`)."""
+def enum_options(param: GucParameter, table: SymbolTable) -> list[EnumOption]:
+    """The option table of an enum parameter, hidden entries included; empty if
+    the parameter is no enum or its table is not in the symbol files.
+
+    `ssl_protocol_versions_info + 1` names the table `ssl_protocol_versions_info`:
+    the parameter skips its first entry.
+    """
     if param.type is not GucType.ENUM or param.enum_options is None:
         return []
-    return table.options.get(param.enum_options.split()[0], [])
+    name, *rest = param.enum_options.split()
+    entries = table.options.get(name, [])
+    skip = rest[1] if len(rest) == 2 and rest[0] == "+" and rest[1].isdigit() else "0"
+    return entries[int(skip) :]
 
 
 def _label(

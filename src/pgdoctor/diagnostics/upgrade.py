@@ -28,7 +28,14 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from pgdoctor.core.versions import PgVersion
-from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
+from pgdoctor.diagnostics.facts import (
+    Fact,
+    Status,
+    coverage,
+    enum_labels,
+    old_names,
+    parameter_facts,
+)
 from pgdoctor.diagnostics.settings import ServerSetting, ServerSnapshot
 from pgdoctor.diagnostics.values import (
     CONTEXTS,
@@ -48,6 +55,10 @@ class Kind(Enum):
     # The server's compiled-in default is no value the source gives at its
     # version: a patched or differently configured build.
     PATCHED_DEFAULT = "patched_default"
+    # Gone under this name, but the target maps the name to its successor.
+    RENAMED = "renamed"
+    # A value written in a configuration file that the target does not accept.
+    INVALID_VALUE = "invalid_value"
     CONTEXT_CHANGED = "context_changed"
     UNCERTAIN = "uncertain"
     PENDING_RESTART = "pending_restart"
@@ -78,6 +89,8 @@ class UpgradeReport:
     checked: int
     custom: tuple[str, ...] = field(default_factory=tuple)  # extension settings, skipped
     not_in_graph: tuple[str, ...] = field(default_factory=tuple)
+    # Whether written values were checked (pg_file_settings was read).
+    values_checked: bool = False
 
 
 def upgrade_report(store: GraphStore, snapshot: ServerSnapshot, target: PgVersion) -> UpgradeReport:
@@ -92,13 +105,18 @@ def upgrade_report(store: GraphStore, snapshot: ServerSnapshot, target: PgVersio
     constants = snapshot.build_constants()
     now = _bound(parameter_facts(store, names, snapshot.version), constants)
     then = _bound(parameter_facts(store, names, target), constants)
+    accepted = old_names(store, names, target)
     findings: list[Finding] = []
     missing: list[str] = []
     for s in settings:
         if s.name not in now and s.name not in then:
             missing.append(s.name)
             continue
-        findings += _compare(s, now.get(s.name, {}), then.get(s.name, {}), target)
+        findings += _compare(
+            s, now.get(s.name, {}), then.get(s.name, {}), target, accepted.get(s.name)
+        )
+    if snapshot.file_settings:
+        findings += _values(store, snapshot, then, target)
     findings.sort(key=lambda f: (f.severity.value, f.kind.value, f.parameter))
     return UpgradeReport(
         current=snapshot.version,
@@ -107,7 +125,49 @@ def upgrade_report(store: GraphStore, snapshot: ServerSnapshot, target: PgVersio
         checked=len(settings) - len(missing),
         custom=tuple(s.name for s in snapshot.settings if s.is_custom),
         not_in_graph=tuple(missing),
+        values_checked=bool(snapshot.file_settings),
     )
+
+
+_UNKNOWN = Fact("exists", Status.UNCERTAIN, None, (), ("", ""))
+
+
+def _values(
+    store: GraphStore,
+    snapshot: ServerSnapshot,
+    then: dict[str, dict[str, Fact]],
+    target: PgVersion,
+) -> list[Finding]:
+    """Written enum values the target does not accept.
+
+    Enum values are compared case-insensitively, as the server does. Values of
+    other types are not checked: a boolean takes any spelling, and numbers
+    would need the target's bounds and units.
+    """
+    written = {
+        name: f
+        for name, f in snapshot.written().items()
+        if f.setting is not None and (then.get(name, {}).get("exists") or _UNKNOWN).value == "true"
+    }
+    found: list[Finding] = []
+    for name, (labels, sources) in sorted(enum_labels(store, written, target).items()):
+        f = written[name]
+        value = f.setting or ""
+        if value.lower() in {label.lower() for label in labels}:
+            continue
+        where = f"{f.sourcefile} line {f.sourceline}" if f.sourcefile else "a configuration file"
+        accepted = ", ".join(sorted(label for label in labels if label)) or "(none)"
+        found.append(
+            Finding(
+                Kind.INVALID_VALUE,
+                Severity.BLOCKING,
+                name,
+                f"set to '{value}' in {where}, which {target} does not accept "
+                f"(accepted: {accepted}); the server will not start",
+                sources,
+            )
+        )
+    return found
 
 
 def _bound(
@@ -117,7 +177,11 @@ def _bound(
 
 
 def _compare(
-    s: ServerSetting, now: dict[str, Fact], then: dict[str, Fact], target: PgVersion
+    s: ServerSetting,
+    now: dict[str, Fact],
+    then: dict[str, Fact],
+    target: PgVersion,
+    renamed_to: tuple[str, tuple[str, ...]] | None = None,
 ) -> list[Finding]:
     found: list[Finding] = []
     if s.pending_restart:
@@ -136,6 +200,18 @@ def _compare(
         return found
     if exists.status is Status.UNCERTAIN:
         found.append(_uncertain(s.name, exists, target, "presence"))
+        return found
+    if exists.value == "false" and renamed_to is not None:
+        current, sources = renamed_to
+        found.append(
+            Finding(
+                Kind.RENAMED,
+                Severity.INFO if s.is_default else Severity.CHANGE,
+                s.name,
+                f"is {current} at {target}; the old name is still accepted and maps to it",
+                tuple(sorted({*exists.sources, *sources})),
+            )
+        )
         return found
     if exists.value == "false":
         set_in_file = s.source == "configuration file"

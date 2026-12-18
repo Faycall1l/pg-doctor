@@ -18,7 +18,15 @@ from pgdoctor.diagnostics.values import bind
 from pgdoctor.kg.store import GraphStore
 from pgdoctor.kg.vocab import PARAMETER, PGD
 
-__all__ = ["ASPECTS", "Fact", "Status", "coverage", "parameter_facts"]
+__all__ = [
+    "ASPECTS",
+    "Fact",
+    "Status",
+    "coverage",
+    "enum_labels",
+    "old_names",
+    "parameter_facts",
+]
 
 # Aspects diagnostics compare with pg_settings (local names in the pgd namespace).
 ASPECTS = ("exists", "defaultValue", "context")
@@ -111,6 +119,61 @@ def parameter_facts(
         if before and after:
             facts[name][a] = replace(_fact(a, Status.UNCERTAIN, before[-1]), after=_value(after[0]))
     return dict(facts)
+
+
+def old_names(
+    store: GraphStore, names: Iterable[str], version: PgVersion
+) -> dict[str, tuple[str, tuple[str, ...]]]:
+    """For names the server at `version` accepts as old names: the parameter
+    each maps to, and the sources."""
+    values = " ".join(f'"{n}"' for n in sorted(set(names)) if n.replace("_", "").isalnum())
+    if not values:
+        return {}
+    v = version.ordinal
+    rows = store.select(
+        _PREFIXES
+        + f"""SELECT ?old ?s ?source WHERE {{
+            VALUES ?old {{ {values} }}
+            ?st pgd:about ?s ; pgd:aspect pgd:oldName ; pgd:member ?old ; pgd:value true ;
+                pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l ;
+                prov:wasDerivedFrom/pgd:permalink ?source .
+            FILTER (?f <= {v} && {v} <= ?l)
+        }}"""
+    )
+    found: dict[str, tuple[str, set[str]]] = {}
+    for r in rows:
+        _, sources = found.setdefault(r["old"] or "", (_name(r["s"] or ""), set()))
+        sources.add(r["source"] or "")
+    return {old: (current, tuple(sorted(src))) for old, (current, src) in found.items()}
+
+
+def enum_labels(
+    store: GraphStore, names: Iterable[str], version: PgVersion
+) -> dict[str, tuple[frozenset[str], tuple[str, ...]]]:
+    """For enum parameters among `names`: the values accepted at `version`, and
+    the sources. Parameters whose labels the graph has not observed there are
+    absent."""
+    subjects = " ".join(f"<{PARAMETER.subject_iri(n)}>" for n in sorted(set(names)))
+    if not subjects:
+        return {}
+    v = version.ordinal
+    rows = store.select(
+        _PREFIXES
+        + f"""SELECT ?s ?label ?source WHERE {{
+            VALUES ?s {{ {subjects} }}
+            ?st pgd:about ?s ; pgd:aspect pgd:enumLabel ; pgd:member ?label ; pgd:value true ;
+                pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l ;
+                prov:wasDerivedFrom/pgd:permalink ?source .
+            FILTER (?f <= {v} && {v} <= ?l)
+        }}"""
+    )
+    labels: dict[str, set[str]] = defaultdict(set)
+    sources: dict[str, set[str]] = defaultdict(set)
+    for r in rows:
+        name = _name(r["s"] or "")
+        labels[name].add(r["label"] or "")
+        sources[name].add(r["source"] or "")
+    return {n: (frozenset(labels[n]), tuple(sorted(sources[n]))) for n in labels}
 
 
 def _fact(aspect: str, status: Status, run: list[dict[str, str | None]]) -> Fact:

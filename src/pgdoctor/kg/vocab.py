@@ -73,11 +73,12 @@ class SubjectKind:
 
     def spec(self, attribute: str) -> tuple[AspectSpec, str | None]:
         """The aspect of a snapshot attribute, and the member for set-valued ones."""
-        name, _, member = attribute.partition(":")
+        name, sep, member = attribute.partition(":")
         spec = self.aspects.get(name)
-        if spec is None or (spec.kind is ValueKind.MEMBER) != bool(member):
+        if spec is None or (spec.kind is ValueKind.MEMBER) != bool(sep):
             raise KeyError(f"{self.segment}: no aspect for attribute {attribute!r}")
-        return spec, member or None
+        # A member may be empty: the enum label "" (any TLS version).
+        return spec, member if sep else None
 
 
 EXISTS = AspectSpec(PGD.exists, ValueKind.BOOLEAN)
@@ -98,6 +99,8 @@ PARAMETER = SubjectKind(
         "enum_options": AspectSpec(PGD.enumOptions, ValueKind.TEXT),
         "build_condition": AspectSpec(PGD.buildCondition, ValueKind.TEXT),
         "flag": AspectSpec(PGD.flag, ValueKind.MEMBER),
+        "old_name": AspectSpec(PGD.oldName, ValueKind.MEMBER),
+        "enum_label": AspectSpec(PGD.enumLabel, ValueKind.MEMBER),
     },
 )
 

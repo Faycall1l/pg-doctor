@@ -1,0 +1,13 @@
+--- round 1
+2026-12-18 10:51:26.508 GMT [1] LOG:  unrecognized configuration parameter "db_user_namespace" in file "/scenario.conf" line 4
+2026-12-18 10:51:26.508 GMT [1] FATAL:  configuration file "/scenario.conf" contains errors
+--- round 2
+2026-12-18 10:51:30.085 UTC [1] LOG:  invalid value for parameter "password_encryption": "on"
+2026-12-18 10:51:30.085 UTC [1] FATAL:  configuration file "/scenario.conf" contains errors
+--- round 3
+2026-12-18 10:51:32.921 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-18 10:51:32.922 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-18 10:51:32.922 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-18 10:51:32.926 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-18 10:51:32.934 UTC [73] LOG:  database system was shut down at 2026-12-18 10:51:32 UTC
+2026-12-18 10:51:32.937 UTC [1] LOG:  database system is ready to accept connections

@@ -25,6 +25,12 @@ def upgrade_markdown(r: UpgradeReport) -> str:
         f"{len(r.findings)} findings. "
         f"Skipped: {len(r.custom)} extension settings, {len(r.not_in_graph)} not in the graph.",
     ]
+    if not r.values_checked:
+        lines += [
+            "",
+            "Values as written in the configuration files were not checked: "
+            "that needs pg_file_settings (see `sql --file-settings`).",
+        ]
     for severity in Severity:
         found = [f for f in r.findings if f.severity is severity]
         if not found:
@@ -45,6 +51,7 @@ def upgrade_json(r: UpgradeReport) -> str:
         "checked": r.checked,
         "custom": list(r.custom),
         "not_in_graph": list(r.not_in_graph),
+        "values_checked": r.values_checked,
         "findings": [
             {
                 "kind": f.kind.value,
