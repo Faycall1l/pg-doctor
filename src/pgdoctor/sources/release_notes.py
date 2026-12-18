@@ -10,10 +10,14 @@ The files up to 10 are SGML with short closing tags (`</>`) and unclosed
 `<xref ...>`; later ones are XML. Neither needs a full parser here: entries
 are found by tag nesting, and their text is the markup with tags removed.
 
-An entry records the names it marks as configuration parameters, from
-`<varname>` and from links to `guc-*` anchors. `<varname>` is also used for
-other names (columns, psql variables); the graph keeps a mention only when it
-names a known parameter.
+An entry records the names it may mention as configuration parameters: those
+marked up as such (`<varname>`, links to `guc-*` anchors), and identifiers
+with an underscore in its plain text. Notes name removed parameters without
+markup ("Remove server variable old_snapshot_threshold"), since there is no
+documentation left to link to. Names without an underscore (`port`, `jit`) are
+taken from markup only: in prose they are ordinary words. `<varname>` is also
+used for other names (columns, psql variables); the graph keeps a mention only
+when it names a known parameter.
 """
 
 from __future__ import annotations
@@ -63,6 +67,7 @@ _RELEASE_TITLE = re.compile(r"Release\s+(\d+(?:\.\d+)*)$")
 _DATE = re.compile(r"Release date:.*?<para>\s*(\d{4}-\d{2}-\d{2})", re.S)
 _VARNAME = re.compile(r"<varname>\s*([A-Za-z_][A-Za-z0-9_]*)\s*</(?:varname)?>")
 _GUC_LINK = re.compile(r'linkend="guc-([a-z0-9-]+)"')
+_UNDERSCORED = re.compile(r"(?<![\w.])([a-z][a-z0-9]*(?:_[a-z0-9]+)+)(?![\w(])")
 _COMMIT = re.compile(r"&commit_baseurl;([0-9a-f]{7,40})|\[([0-9a-f]{7,40})\]")
 _ENTITIES = {
     "&amp;": "&", "&lt;": "<", "&gt;": ">", "&mdash;": "\u2014", "&ndash;": "\u2013",
@@ -101,15 +106,17 @@ def _entries(
         raw = text[item_start:item_end]
         first = text.count("\n", 0, item_start) + 1
         last = first + raw.count("\n")
+        prose = _plain(raw)
         params = set(_VARNAME.findall(raw))
         params |= {a.replace("-", "_") for a in _GUC_LINK.findall(raw)}
+        params |= set(_UNDERSCORED.findall(prose))
         commits = tuple(dict.fromkeys(a or b for a, b in _COMMIT.findall(raw)))
         out.append(
             ReleaseNoteEntry(
                 version=version,
                 released=released,
                 section=section,
-                text=_plain(raw),
+                text=prose,
                 parameters=frozenset(params),
                 commits=commits,
                 provenance=Provenance.lines(path, ref, first, last),

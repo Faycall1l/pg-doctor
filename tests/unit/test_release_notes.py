@@ -54,7 +54,7 @@ def test_a_migration_entry_with_its_parameters_commit_and_span() -> None:
     assert entry.released == "2020-09-24"
     assert entry.is_migration
     assert entry.section == ("Migration to Version 13",)
-    assert entry.parameters == {"wal_keep_segments", "wal_keep_size"}  # varname and guc link
+    assert {"wal_keep_segments", "wal_keep_size"} <= entry.parameters  # varname and guc link
     assert entry.text.startswith(
         "Rename configuration parameter wal_keep_segments to wal_keep_size"
     )
@@ -78,3 +78,13 @@ def test_unbalanced_sections_are_an_error() -> None:
     text = "<sect1><title>Release 13.1</title><sect2><title>A</title></sect3></sect1>"
     with pytest.raises(ReleaseNotesSyntaxError):
         parse_release_notes(text, "REL_13_1", "doc/src/sgml/release-13.sgml")
+
+
+def test_plain_text_names_need_an_underscore() -> None:
+    text = """<sect1 id="release-17"><title>Release 17</title>
+<sect2><title>Migration to Version 17</title><itemizedlist>
+<listitem><para>Remove server variable old_snapshot_threshold (Thomas Munro)
+and the jit flag from port settings.</para></listitem>
+</itemizedlist></sect2></sect1>"""
+    (entry,) = parse_release_notes(text, "REL_17_0", "doc/src/sgml/release-17.sgml")
+    assert entry.parameters == {"old_snapshot_threshold"}
