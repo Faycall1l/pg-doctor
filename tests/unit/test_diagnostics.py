@@ -200,3 +200,27 @@ def test_uncertain_facts_are_not_comparable() -> None:
     a = agreement(small_store(), ServerSnapshot.from_rows(rows))
     assert a.counts["exists"]["not_comparable"] == 1
     assert a.rate("exists") is None
+
+
+# --- command line ------------------------------------------------------------------
+
+
+def test_cli_upgrade_json_and_exit_code(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    import json
+
+    from support import small
+
+    from pgdoctor.diagnostics.__main__ import main
+
+    graph = tmp_path / "g.nt"
+    small().serialize(graph, format="nt")
+    csv = tmp_path / "s.csv"
+    csv.write_text(
+        "server_version_num,name,setting,unit,boot_val,source,context,vartype,pending_restart\n"
+        "90624,wal_keep_segments,64,,0,configuration file,sighup,integer,f\n"
+    )
+    args = ["upgrade", "--csv", str(csv), "--graph", str(graph), "--target", "18.7", "--json"]
+    assert main(args) == 1  # blocking finding
+    data = json.loads(capsys.readouterr().out)
+    assert [(f["kind"], f["severity"]) for f in data["findings"]] == [("removed", "blocking")]
+    assert main(["upgrade", "--csv", str(csv), "--graph", str(graph), "--target", "25.0"]) == 2
