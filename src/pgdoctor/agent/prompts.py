@@ -42,7 +42,10 @@ history (when was X added, removed or changed) select ?from and ?to instead.
 - For the default of a parameter, query pgd:defaultValue: the default as a server reports it, \
 with the source's macros and enum names resolved. pgd:bootValue is the C expression as written.
 - For why something changed, what replaces it, or what to do when upgrading, also query \
-release note entries that mention the subject (pgd:migration true marks incompatibilities).
+release note entries that mention the subject (pgd:migration true marks incompatibilities). \
+Do not filter notes on the version ordinal; order them by ?o. A note's source is a different \
+node from a statement's: if one query selects both, bind them to different variables \
+(?source and ?noteSource), or the query returns nothing.
 - A name that is no longer a parameter may still be accepted as an old name of another: \
 pgd:oldName statements, with the old name in pgd:member.
 - Each statement node has exactly one pgd:aspect: use a separate variable (?st1, ?st2, ...) \
@@ -108,7 +111,7 @@ Every claim in the answer must be supported by a cited row. Mention version rang
 rows give them. Report values as the rows give them: pgd:defaultValue is the default as a \
 server reports it (arithmetic such as 64 * 1024 may be left unevaluated; you may give the \
 result), pgd:bootValue the C expression as written in the source. Release note text explains \
-a change; quote or summarise it and cite its row.
+a change; when you use it, quote or summarise it and cite its row.
 
 How to read the rows: each fact holds over a run of releases, and its source links point to \
 the first and last releases where it was observed, not to the asked version. When the query \
@@ -132,4 +135,9 @@ Rows:
 {rows}
 
 Glossary:{glossary}
+"""
+
+ANSWER_FILTERED = """
+The query keeps only facts that hold at {version} (it filters on its version ordinal): every \
+row above is true at {version}, whatever releases its sources name.
 """

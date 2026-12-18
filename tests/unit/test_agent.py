@@ -17,7 +17,7 @@ from pgdoctor.agent.llm import (
     OpenAICompatibleClient,
     parse_json_reply,
 )
-from pgdoctor.agent.loop import Abstention, Agent, Answer, Reason
+from pgdoctor.agent.loop import Abstention, Agent, Answer, Reason, _syntax_hint
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.kg.store import GraphStore
 
@@ -476,3 +476,23 @@ def test_answer_prompt_says_false_facts_are_answers() -> None:
 
     assert "pgd:exists false" in prompts.ANSWER_SYSTEM
     assert "Can I set X in V?" in prompts.QUERY_SYSTEM
+
+
+def test_answer_prompt_says_version_filtered_rows_hold_at_the_version() -> None:
+    query = """SELECT ?c ?source WHERE { ?p dcterms:identifier "wal_keep_size" .
+      ?st pgd:about ?p ; pgd:aspect pgd:context ; pgd:value ?c ; pgd:firstOrdinal ?f ;
+          pgd:lastOrdinal ?l ; prov:wasDerivedFrom/pgd:permalink ?source .
+      FILTER (?f <= 1800007 && 1800007 <= ?l) }"""
+    model = Scripted({"sparql": query}, {"answer": "Reload.", "citations": [1]})
+    Agent(store(), model).ask("Does wal_keep_size need a restart?", v("18.7"))
+    assert "every row above is true at 18.7" in model.calls[1][1].content
+    plain = query.replace("FILTER (?f <= 1800007 && 1800007 <= ?l)", "")
+    unfiltered = Scripted({"sparql": plain}, {"answer": "x", "citations": [1]})
+    Agent(store(), unfiltered).ask("Does wal_keep_size need a restart?", v("18.7"))
+    assert "every row above is true" not in unfiltered.calls[-1][1].content
+
+
+def test_misplaced_order_by_gets_a_specific_hint() -> None:
+    hint = _syntax_hint("Expected SelectQuery, found 'ORDER'  (at char 70)")
+    assert "after the closing brace of the WHERE block" in hint
+    assert _syntax_hint("Expected SelectQuery, found 'FILTER'") == ""

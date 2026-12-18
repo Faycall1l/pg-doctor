@@ -15,6 +15,7 @@ Abstention reasons are a closed set (METHODS §4).
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -172,12 +173,8 @@ class Agent:
                     rows = self._store.select(admitted.text)[:ROW_LIMIT]
             except QueryRejected as e:
                 attempt.steps.append(Step(sparql, "rejected", str(e)))
-                messages.append(
-                    Message(
-                        "user",
-                        prompts.QUERY_FEEDBACK.format(problem=f"The query was rejected: {e}"),
-                    )
-                )
+                problem = f"The query was rejected: {e}" + _syntax_hint(str(e))
+                messages.append(Message("user", prompts.QUERY_FEEDBACK.format(problem=problem)))
                 continue
             except (SyntaxError, OSError, ValueError) as e:
                 attempt.steps.append(Step(sparql, "error", str(e)))
@@ -250,6 +247,10 @@ class Agent:
             rows=numbered,
             glossary=glossary,
         )
+        if str(version.ordinal) in attempt.sparql:
+            # Models read the sources' release names as the releases a row holds
+            # at; say plainly that the query already restricted rows to the version.
+            user += prompts.ANSWER_FILTERED.format(version=version)
         messages = [Message("system", prompts.ANSWER_SYSTEM), Message("user", user)]
         steps = tuple(attempt.steps)
         try:
@@ -305,3 +306,17 @@ def _describe(near: tuple[Gap, ...]) -> str:
 
 def _notes_mentioning(n: int) -> str:
     return f"; mentioned by {n} release note entries" if n else ""
+
+
+_MISPLACED_MODIFIER = re.compile(r"found '(ORDER|LIMIT|GROUP|OFFSET)'")
+
+
+def _syntax_hint(error: str) -> str:
+    """A targeted hint for parse errors models repeat when given only the message."""
+    m = _MISPLACED_MODIFIER.search(error)
+    if m is None:
+        return ""
+    return (
+        f"\n{m[1]} must come after the closing brace of the WHERE block, "
+        "as in SELECT ... WHERE { ... } ORDER BY ?o LIMIT 5."
+    )
