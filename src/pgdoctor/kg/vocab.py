@@ -98,6 +98,7 @@ PARAMETER = SubjectKind(
         "enum_options": AspectSpec(PGD.enumOptions, ValueKind.TEXT),
         "build_condition": AspectSpec(PGD.buildCondition, ValueKind.TEXT),
         "flag": AspectSpec(PGD.flag, ValueKind.MEMBER),
+        "old_name": AspectSpec(PGD.oldName, ValueKind.MEMBER),
     },
 )
 

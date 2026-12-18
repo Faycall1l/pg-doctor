@@ -16,11 +16,12 @@ from pgdoctor.kg.snapshots import (
     build_histories,
     default_entities,
     guc_entities,
+    old_name_entities,
     sqlstate_entities,
 )
 from pgdoctor.kg.vocab import PARAMETER, SQLSTATE
 from pgdoctor.sources.errcodes import ERRCODES_PATH, parse_errcodes
-from pgdoctor.sources.guc import GUC_PATHS_BY_PRECEDENCE, parse_guc
+from pgdoctor.sources.guc import GUC_C_PATHS, GUC_PATHS_BY_PRECEDENCE, parse_guc, parse_old_names
 from pgdoctor.sources.symbols import SYMBOL_PATHS, SymbolTable, parse_symbols
 
 __all__ = ["BuildError", "BuildResult", "Snapshots", "build_graph", "snapshots"]
@@ -45,13 +46,14 @@ class Snapshots:
 
     parameters: list[Snapshot]
     defaults: list[Snapshot]
+    old_names: list[Snapshot]
     sqlstates: list[Snapshot]
     unresolved: dict[str, list[str]]
 
 
 def snapshots(cache: ArtifactCache, releases: Sequence[Release]) -> Snapshots:
     """Parameter, resolved-default and SQLSTATE snapshots of every release."""
-    params, defaults, codes = [], [], []
+    params, defaults, old_names, codes = [], [], [], []
     unresolved: dict[str, list[str]] = {}
     for r in releases:
         guc = next(
@@ -67,6 +69,16 @@ def snapshots(cache: ArtifactCache, releases: Sequence[Release]) -> Snapshots:
         defaults.append(Snapshot(r.version, Provenance(path, r.tag), entities))
         for name in missing:
             unresolved.setdefault(name, []).append(r.tag)
+        guc_c = cache.get(r.commit, GUC_C_PATHS[0])
+        if guc_c is None:
+            raise BuildError(f"{r.tag}: no {GUC_C_PATHS[0]}")
+        old_names.append(
+            Snapshot(
+                r.version,
+                Provenance(GUC_C_PATHS[0], r.tag),
+                old_name_entities(parse_old_names(guc_c.text, r.tag)),
+            )
+        )
         errcodes = cache.get(r.commit, ERRCODES_PATH)
         if errcodes is None:
             raise BuildError(f"{r.tag}: no {ERRCODES_PATH}")
@@ -77,7 +89,7 @@ def snapshots(cache: ArtifactCache, releases: Sequence[Release]) -> Snapshots:
                 sqlstate_entities(parse_errcodes(errcodes.text, r.tag)),
             )
         )
-    return Snapshots(params, defaults, codes, unresolved)
+    return Snapshots(params, defaults, old_names, codes, unresolved)
 
 
 def _symbols(cache: ArtifactCache, release: Release) -> SymbolTable:
@@ -99,5 +111,6 @@ def build_graph(cache: ArtifactCache, releases: Sequence[Release]) -> BuildResul
     add_histories(g, PARAMETER, param_histories, releases)
     # Presence of parameters is stated by the GUC tables, not by the defaults.
     add_histories(g, PARAMETER, build_histories(snaps.defaults), releases, presence=False)
+    add_histories(g, PARAMETER, build_histories(snaps.old_names), releases, presence=False)
     add_histories(g, SQLSTATE, code_histories, releases)
     return BuildResult(g, len(param_histories), len(code_histories), snaps.unresolved)

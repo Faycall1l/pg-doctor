@@ -21,7 +21,7 @@ from pgdoctor.core.provenance import Provenance
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.kg.history import Observation, Run, runs
 from pgdoctor.sources.errcodes import SqlState
-from pgdoctor.sources.guc import GucParameter
+from pgdoctor.sources.guc import GucParameter, OldName
 from pgdoctor.sources.symbols import SymbolTable, resolve_default
 
 __all__ = [
@@ -32,6 +32,7 @@ __all__ = [
     "build_histories",
     "default_entities",
     "guc_entities",
+    "old_name_entities",
     "sqlstate_entities",
 ]
 
@@ -134,6 +135,21 @@ def default_entities(
         unresolved |= r.unresolved
         out[p.name] = Entity({"default": r.value}, r.evidence or p.provenance)
     return out, unresolved
+
+
+def old_name_entities(records: Iterable[OldName]) -> dict[str, Entity]:
+    """Accepted old names, one entity per current parameter name.
+
+    Only parameters with an old name at the release are present, so the
+    history of a member starts where guc.c first maps it.
+    """
+    by_current: dict[str, list[OldName]] = {}
+    for r in records:
+        by_current.setdefault(r.current, []).append(r)
+    return {
+        current: Entity(_members("old_name", (n.old for n in names)), names[0].provenance)
+        for current, names in by_current.items()
+    }
 
 
 def _members(prefix: str, members: Iterable[str]) -> dict[str, Hashable]:
