@@ -103,6 +103,11 @@ def test_unknown_parameters_are_absent() -> None:
         ('"pg_catalog.simple"', "pg_catalog.simple", True),
         ('"%m [%p] "', "%m [%p] ", True),
         ('""', None, True),  # psql writes NULL and '' alike
+        ("NULL", None, True),  # a NULL pointer boot value
+        ("NULL", "/tmp", False),
+        ("0700", "448", True),  # C octal literal
+        ("0", "0", True),
+        ("0.005", "0.005", True),
         ("WAL_LEVEL_REPLICA", "replica", None),
         ("DEFAULT_PGSOCKET_DIR", "/tmp", None),
         ("1024", "abc", None),

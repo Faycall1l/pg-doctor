@@ -42,12 +42,15 @@ def normalize(expr: str | None) -> str | float | None:
     """A comparable form of a graph value or a pg_settings value.
 
     Returns "on"/"off" for booleans, a float for numbers and number arithmetic,
-    the unescaped text for C string literals, and None for anything else
-    (C symbols, function calls, unparsable text).
+    the unescaped text for C string literals, the empty string for a NULL
+    pointer (pg_settings shows it as SQL NULL, which psql exports as empty), and
+    None for anything else (C symbols, function calls, unparsable text).
     """
     if expr is None:
         return None
     text = expr.strip()
+    if text == "NULL":
+        return ""
     if text.lower() in _BOOLEANS:
         return _BOOLEANS[text.lower()]
     string = _STRING.match(text)
@@ -75,11 +78,17 @@ def same_value(graph: str | None, server: str | None) -> bool | None:
 
 
 def _number(text: str) -> float | None:
+    text = text.rstrip("LlUuFf") if _plain_number(text) else text
+    # C reads a leading zero as octal (data_directory_mode 0700); Python wants 0o.
+    text = _OCTAL.sub(r"0o\1", text)
     try:
-        tree = ast.parse(text.rstrip("LlUuFf") if _plain_number(text) else text, mode="eval")
+        tree = ast.parse(text, mode="eval")
     except SyntaxError:
         return None
     return _evaluate(tree.body)
+
+
+_OCTAL = re.compile(r"(?<![\w.])0([0-7]+)\b(?!\.)")
 
 
 def _plain_number(text: str) -> bool:
