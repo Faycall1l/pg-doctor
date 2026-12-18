@@ -9,9 +9,9 @@ whole cell the right query returns:
   whose resolved default there is one literal. Gold: that literal.
 - OLD_NAME: a former name the release still maps to a parameter. Gold: the
   parameter.
-- CHANGE_REASON: a parameter removed, or whose default or context changed, at
-  a release whose migration notes name it. Gold: the release; one of those
-  notes must be cited.
+- CHANGE_REASON: a parameter removed, or whose default or context changed
+  once, at a release whose migration notes name it. Gold: the release; one of
+  those notes must be cited.
 - MINOR_ADDED: a parameter first observed at a minor release whose previous
   release, by the notes' own list, was observed without it. Gold: that minor
   release.
@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import random
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.diagnostics.values import normalize
@@ -77,9 +77,16 @@ _SYMBOL = re.compile(r"\b[A-Z][A-Z0-9_]*[A-Z0-9]\b")
 _LITERAL = re.compile(r'^(-?\d+(\.\d+)?|"[^"]*"|true|false)$')
 
 
-def generate_features(store: GraphStore, seed: int = 3) -> list[Item]:
+def generate_features(
+    store: GraphStore, seed: int = 3, exclude: frozenset[str] = frozenset()
+) -> list[Item]:
+    """Items on parameters not in `exclude`, so a later set stays disjoint from an
+    earlier one. OLD_NAME items are the exception: guc.c maps only three names,
+    so they cannot be kept apart."""
     rng = random.Random(seed)
-    statements = [s for s in load_statements(store) if s.kind == "parameter"]
+    statements = [
+        s for s in load_statements(store) if s.kind == "parameter" and s.subject not in exclude
+    ]
     releases = observed_releases(store)
     latest = releases[-1]
     b = ItemBuilder(rng)
@@ -195,7 +202,12 @@ def _change_reasons(
             s.aspect == "defaultValue" and before is not None and _value_changed(before, s)
         ):
             changes.setdefault((s.subject, str(s.first)), s.aspect)
-    pool = sorted((key, what) for key, what in changes.items() if key in notes)
+    # A parameter whose aspect changed more than once makes "when did it change"
+    # ambiguous (password_encryption: 10.0 and 14.0); those are left out.
+    times = Counter((subject, what) for (subject, _), what in changes.items())
+    pool = sorted(
+        (key, what) for key, what in changes.items() if key in notes and times[(key[0], what)] == 1
+    )
     for (subject, version), what in sample(rng, pool, FEATURE_QUOTAS[Kind.CHANGE_REASON]):
         b.add(
             Kind.CHANGE_REASON,

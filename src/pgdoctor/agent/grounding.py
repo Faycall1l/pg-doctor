@@ -67,10 +67,17 @@ _TOKEN_RE = re.compile(r"[A-Za-z0-9_]+")
 
 
 class Lexicon:
-    """Exact lookup of subject identifiers and condition names."""
+    """Exact lookup of subject identifiers, condition names and old parameter names.
+
+    An old name (`sort_mem`, mapped to work_mem by guc.c) binds to the parameter
+    it maps to in some release, in addition to any subject of that name
+    (`ssl_ecdh_curve` is a parameter up to 17 and an old name of ssl_groups
+    from 18).
+    """
 
     def __init__(self, store: GraphStore) -> None:
         self._entries: dict[str, BoundSubject] = {}
+        self._old_names: dict[str, list[BoundSubject]] = {}
         rows = store.select(
             _P
             + """SELECT ?s ?id ?cls WHERE {
@@ -93,9 +100,19 @@ class Lexicon:
             name = (r["name"] or "").lower()
             if name and name not in self._entries:
                 self._entries[name] = BoundSubject(r["id"] or "", "sqlstate", r["s"] or "", name)
+        old = store.select(
+            _P
+            + """SELECT DISTINCT ?s ?id ?old WHERE {
+                ?st pgd:aspect pgd:oldName ; pgd:about ?s ; pgd:member ?old ; pgd:value true .
+                ?s dcterms:identifier ?id }"""
+        )
+        for r in old:
+            name = (r["old"] or "").lower()
+            subject = BoundSubject(r["id"] or "", "parameter", r["s"] or "", f"{name}, an old name")
+            self._old_names.setdefault(name, []).append(subject)
 
     def __len__(self) -> int:
-        return len(self._entries)
+        return len(self._entries.keys() | self._old_names.keys())
 
     def bind(self, question: str) -> list[BoundSubject]:
         found: dict[str, BoundSubject] = {}
@@ -103,6 +120,8 @@ class Lexicon:
             entry = self._entries.get(token.lower())
             if entry is not None and entry.iri not in found:
                 found[entry.iri] = BoundSubject(entry.identifier, entry.kind, entry.iri, token)
+            for target in self._old_names.get(token.lower(), []):
+                found.setdefault(target.iri, target)
         return list(found.values())
 
     def unknown_names(self, question: str) -> list[str]:
@@ -111,9 +130,8 @@ class Lexicon:
         Heuristic H6: such a token names something the graph does not hold, so
         no query can ground an answer about it.
         """
-        return sorted(
-            {t for t in _TOKEN_RE.findall(question) if _NAME_RE.match(t)} - set(self._entries)
-        )
+        known = self._entries.keys() | self._old_names.keys()
+        return sorted({t for t in _TOKEN_RE.findall(question) if _NAME_RE.match(t)} - known)
 
 
 _NAME_RE = re.compile(r"^[a-z][a-z0-9]*(_[a-z0-9]+)+$")
