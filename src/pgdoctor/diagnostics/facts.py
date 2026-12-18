@@ -9,18 +9,19 @@ graph has no statements for are absent from the result.
 from __future__ import annotations
 
 from collections import defaultdict
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, replace
 from enum import Enum
 
 from pgdoctor.core.versions import PgVersion
+from pgdoctor.diagnostics.values import bind
 from pgdoctor.kg.store import GraphStore
 from pgdoctor.kg.vocab import PARAMETER, PGD
 
 __all__ = ["ASPECTS", "Fact", "Status", "coverage", "parameter_facts"]
 
 # Aspects diagnostics compare with pg_settings (local names in the pgd namespace).
-ASPECTS = ("exists", "bootValue", "context")
+ASPECTS = ("exists", "defaultValue", "context")
 
 _PREFIXES = """PREFIX pgd: <https://faycall1l.github.io/pg-doctor/ns#>
 PREFIX prov: <http://www.w3.org/ns/prov#>
@@ -36,9 +37,9 @@ class Status(Enum):
 class Fact:
     """One aspect of one parameter at one version.
 
-    `value` is None when the graph holds several values for the run (defaults
-    that depend on build options). For an uncertain fact, `value` is the last
-    observed value before the version and `after` the first one after it.
+    `value` is None when the value depends on build options; `alternatives`
+    then holds (condition, value) pairs. For an uncertain fact, `value` is the
+    last observed value before the version and `after` the first one after it.
     """
 
     aspect: str
@@ -47,6 +48,15 @@ class Fact:
     sources: tuple[str, ...]
     observed: tuple[str, str]  # first and last observed release of the run
     after: str | None = None
+    alternatives: tuple[tuple[str, str], ...] = ()
+
+    def bound(self, constants: Mapping[str, str]) -> Fact:
+        """This fact with build constants replaced by a server's values."""
+        return replace(
+            self,
+            value=bind(self.value, constants),
+            alternatives=tuple((c, bind(v, constants) or v) for c, v in self.alternatives),
+        )
 
 
 def coverage(store: GraphStore) -> tuple[PgVersion, PgVersion]:
@@ -69,13 +79,14 @@ def parameter_facts(
     v = version.ordinal
     rows = store.select(
         _PREFIXES
-        + f"""SELECT ?s ?a ?value ?f ?l ?po ?no ?from ?to ?source WHERE {{
+        + f"""SELECT ?s ?a ?value ?cond ?alt ?f ?l ?po ?no ?from ?to ?source WHERE {{
             VALUES ?s {{ {subjects} }}
             VALUES ?a {{ {aspects} }}
             ?st pgd:about ?s ; pgd:aspect ?a ; pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l ;
                 pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ;
                 prov:wasDerivedFrom/pgd:permalink ?source .
             OPTIONAL {{ ?st pgd:value ?value }}
+            OPTIONAL {{ ?st pgd:alternative ?o . ?o pgd:condition ?cond ; pgd:value ?alt }}
             OPTIONAL {{ ?st pgd:previousOrdinal ?po }}
             OPTIONAL {{ ?st pgd:nextOrdinal ?no }}
             FILTER ((?f <= {v} && {v} <= ?l) || (?l < {v} && {v} < ?no) || (?po < {v} && {v} < ?f))
@@ -105,7 +116,11 @@ def parameter_facts(
 def _fact(aspect: str, status: Status, run: list[dict[str, str | None]]) -> Fact:
     sources = tuple(sorted({r["source"] or "" for r in run}))
     first = run[0]
-    return Fact(aspect, status, _value(run), sources, (first["from"] or "", first["to"] or ""))
+    alternatives = tuple(
+        sorted({(r["cond"] or "", r["alt"] or "") for r in run if r["alt"] is not None})
+    )
+    observed = (first["from"] or "", first["to"] or "")
+    return Fact(aspect, status, _value(run), sources, observed, alternatives=alternatives)
 
 
 def _value(run: list[dict[str, str | None]]) -> str | None:

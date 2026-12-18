@@ -91,6 +91,23 @@ class Expr:
     def of(cls, text: str) -> Expr:
         return cls((Alternative(None, text),))
 
+    @classmethod
+    def from_variants(cls, texts: Sequence[tuple[str | None, str]]) -> Expr:
+        """Merge (condition, text) variants: one alternative per distinct text.
+
+        Conditions of variants with the same text are joined with `||`; a
+        single distinct text is unconditional.
+        """
+        distinct = list(dict.fromkeys(text for _, text in texts))
+        if len(distinct) == 1:
+            return cls.of(distinct[0])
+        alternatives = []
+        for value in distinct:
+            labels = [label for label, text in texts if text == value]
+            condition = " || ".join(f"({lb})" for lb in labels) if len(labels) > 1 else labels[0]
+            alternatives.append(Alternative(condition, value))
+        return cls(tuple(alternatives))
+
     @property
     def text(self) -> str | None:
         """The value if it does not depend on the build, else None."""
@@ -238,7 +255,7 @@ def _c_entry(
         if i is None:
             return None
         texts = [(label, render(v.fields[i])) for label, v in variants]
-        return _merge(texts)
+        return Expr.from_variants(texts)
 
     boot = expr(boot_i)
     assert boot is not None
@@ -269,18 +286,6 @@ def _render_generic(entry: Group) -> list[str]:
     inner = entry.fields[0][0]
     assert isinstance(inner, Group)
     return [" ".join(str(t) for t in f) for f in inner.fields]
-
-
-def _merge(texts: list[tuple[str | None, str]]) -> Expr:
-    distinct = list(dict.fromkeys(text for _, text in texts))
-    if len(distinct) == 1:
-        return Expr.of(distinct[0])
-    alternatives = []
-    for value in distinct:
-        labels = [label for label, text in texts if text == value]
-        condition = " || ".join(f"({lb})" for lb in labels) if len(labels) > 1 else labels[0]
-        alternatives.append(Alternative(condition, value))
-    return Expr(tuple(alternatives))
 
 
 def _is_null(items: Sequence[Token | Group]) -> bool:

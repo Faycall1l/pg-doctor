@@ -188,6 +188,8 @@ pgd:shortDescription a pgd:Aspect ; rdfs:label "short description"@en .
 pgd:longDescription a pgd:Aspect ; rdfs:label "long description"@en .
 pgd:bootValue a pgd:Aspect ; rdfs:label "compiled-in default"@en ;
     rdfs:comment "C expression of the compiled-in default, not evaluated (ADR-0004)."@en .
+pgd:defaultValue a pgd:Aspect ; rdfs:label "default as the server reports it"@en ;
+    rdfs:comment "The compiled-in default with the macros and enum option labels of the release's tree substituted (ADR-0007). Symbols that configure or system headers define stay in place."@en .
 pgd:minValue a pgd:Aspect ; rdfs:label "minimum"@en .
 pgd:maxValue a pgd:Aspect ; rdfs:label "maximum"@en .
 pgd:enumOptions a pgd:Aspect ; rdfs:label "enum options table"@en .

@@ -23,13 +23,19 @@ Every finding cites the permalinks of the statements it rests on.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from enum import Enum
 
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
 from pgdoctor.diagnostics.settings import ServerSetting, ServerSnapshot
-from pgdoctor.diagnostics.values import CONTEXTS, normalize
+from pgdoctor.diagnostics.values import (
+    CONTEXTS,
+    matches_build,
+    matching_condition,
+    same_value,
+)
 from pgdoctor.kg.store import GraphStore
 
 __all__ = ["Finding", "Kind", "Severity", "UpgradeReport", "upgrade_report"]
@@ -39,6 +45,9 @@ class Kind(Enum):
     REMOVED = "removed"
     DEFAULT_CHANGED = "default_changed"
     SYMBOLIC_DEFAULT = "symbolic_default"
+    # The server's compiled-in default is no value the source gives at its
+    # version: a patched or differently configured build.
+    PATCHED_DEFAULT = "patched_default"
     CONTEXT_CHANGED = "context_changed"
     UNCERTAIN = "uncertain"
     PENDING_RESTART = "pending_restart"
@@ -80,8 +89,9 @@ def upgrade_report(store: GraphStore, snapshot: ServerSnapshot, target: PgVersio
         raise ValueError(f"target {target} is not after the server's {snapshot.version}")
     settings = [s for s in snapshot.settings if not s.is_custom]
     names = [s.name for s in settings]
-    now = parameter_facts(store, names, snapshot.version)
-    then = parameter_facts(store, names, target)
+    constants = snapshot.build_constants()
+    now = _bound(parameter_facts(store, names, snapshot.version), constants)
+    then = _bound(parameter_facts(store, names, target), constants)
     findings: list[Finding] = []
     missing: list[str] = []
     for s in settings:
@@ -98,6 +108,12 @@ def upgrade_report(store: GraphStore, snapshot: ServerSnapshot, target: PgVersio
         custom=tuple(s.name for s in snapshot.settings if s.is_custom),
         not_in_graph=tuple(missing),
     )
+
+
+def _bound(
+    facts: dict[str, dict[str, Fact]], constants: Mapping[str, str]
+) -> dict[str, dict[str, Fact]]:
+    return {n: {a: f.bound(constants) for a, f in by.items()} for n, by in facts.items()}
 
 
 def _compare(
@@ -141,39 +157,80 @@ def _compare(
         )
         return found
     if s.is_default:
-        found += _default(s.name, now.get("bootValue"), then.get("bootValue"), target)
+        found += _default(s, now.get("defaultValue"), then.get("defaultValue"), target)
     else:
         found += _context(s.name, now.get("context"), then.get("context"), target)
     return found
 
 
-def _default(name: str, now: Fact | None, then: Fact | None, target: PgVersion) -> list[Finding]:
+def _default(
+    s: ServerSetting, now: Fact | None, then: Fact | None, target: PgVersion
+) -> list[Finding]:
+    """A change of the default of a setting the server leaves at its default.
+
+    The server's `boot_val` is the default of its build. A target default with
+    build alternatives is read for the same build when the server's value picks
+    one condition at the current version and the target has that condition;
+    otherwise a change is reported only if no build of the target has the
+    server's value.
+    """
     if now is None or then is None:
         return []
     if then.status is Status.UNCERTAIN:
-        return [_uncertain(name, then, target, "default")]
-    if now.value is None or then.value is None or now.value == then.value:
-        return []
+        return [_uncertain(s.name, then, target, "default")]
+    if (now.value, now.alternatives) == (then.value, then.alternatives):
+        return []  # the same in the source: nothing to compare
     sources = tuple(sorted({*now.sources, *then.sources}))
-    before, after = normalize(now.value), normalize(then.value)
-    comparable = before is not None and after is not None
-    if comparable and before == after:  # e.g. 1024 and 1024L
+    if _explains(now, s.boot_val) is False:
+        return [
+            Finding(
+                Kind.PATCHED_DEFAULT,
+                Severity.INFO,
+                s.name,
+                f"this server's default {s.boot_val} is not the source's at {now.observed[1]}"
+                f" ({_describe(now)}): the build changes it, so compare by hand",
+                sources,
+            )
+        ]
+    after = then.value
+    if after is None:
+        condition = matching_condition(now.alternatives, s.boot_val)
+        after = dict(then.alternatives).get(condition or "")
+    if after is not None:
+        same = same_value(after, s.boot_val)
+    else:
+        same = matches_build(then.alternatives, s.boot_val)
+        after = _describe(then)
+    if same is True:
         return []
     kind, severity = (
         (Kind.DEFAULT_CHANGED, Severity.CHANGE)
-        if comparable
+        if same is False
         else (Kind.SYMBOLIC_DEFAULT, Severity.INFO)
     )
     return [
         Finding(
             kind,
             severity,
-            name,
-            f"left at its default, which is {now.value} now and {then.value} at {target}"
+            s.name,
+            f"left at its default, which is {s.boot_val} on this server and {after} at {target}"
             f" (from {then.observed[0]})",
             sources,
         )
     ]
+
+
+def _explains(fact: Fact, server: str | None) -> bool | None:
+    """Whether the source's default, for some build, is the server's value."""
+    if fact.value is not None or not fact.alternatives:
+        return same_value(fact.value, server)
+    return matches_build(fact.alternatives, server)
+
+
+def _describe(fact: Fact) -> str:
+    if fact.value is not None or not fact.alternatives:
+        return str(fact.value)
+    return " or ".join(f"{v} ({c})" for c, v in fact.alternatives)
 
 
 def _context(name: str, now: Fact | None, then: Fact | None, target: PgVersion) -> list[Finding]:

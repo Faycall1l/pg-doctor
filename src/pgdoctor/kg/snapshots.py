@@ -22,6 +22,7 @@ from pgdoctor.core.versions import PgVersion
 from pgdoctor.kg.history import Observation, Run, runs
 from pgdoctor.sources.errcodes import SqlState
 from pgdoctor.sources.guc import GucParameter
+from pgdoctor.sources.symbols import SymbolTable, resolve_default
 
 __all__ = [
     "Entity",
@@ -29,6 +30,7 @@ __all__ = [
     "Snapshot",
     "SnapshotError",
     "build_histories",
+    "default_entities",
     "guc_entities",
     "sqlstate_entities",
 ]
@@ -115,6 +117,23 @@ def guc_entities(records: Iterable[GucParameter]) -> dict[str, Entity]:
         attributes.update(_members("flag", p.flags))
         out[p.name] = Entity(attributes, p.provenance)
     return out
+
+
+def default_entities(
+    records: Iterable[GucParameter], symbols: SymbolTable
+) -> tuple[dict[str, Entity], set[str]]:
+    """Resolved defaults, one entity per parameter, and the symbols left unresolved.
+
+    The evidence is the definition the value comes from (a macro or an option
+    entry), or the parameter's entry when its default needs no substitution.
+    """
+    out: dict[str, Entity] = {}
+    unresolved: set[str] = set()
+    for p in records:
+        r = resolve_default(p, symbols)
+        unresolved |= r.unresolved
+        out[p.name] = Entity({"default": r.value}, r.evidence or p.provenance)
+    return out, unresolved
 
 
 def _members(prefix: str, members: Iterable[str]) -> dict[str, Hashable]:

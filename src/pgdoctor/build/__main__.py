@@ -38,6 +38,9 @@ def main(argv: list[str] | None = None) -> int:
         f"{result.parameters} parameters, {result.sqlstates} SQLSTATE codes "
         f"({time.monotonic() - started:.1f}s)"
     )
+    if result.unresolved:
+        names = ", ".join(sorted(result.unresolved))
+        print(f"symbols left unresolved in some default: {names}")
     if not args.skip_validation:
         report = validate(result.graph)
         if not report.conforms:

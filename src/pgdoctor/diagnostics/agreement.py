@@ -14,8 +14,8 @@ from collections import Counter
 from dataclasses import dataclass, field
 
 from pgdoctor.diagnostics.facts import Fact, Status, parameter_facts
-from pgdoctor.diagnostics.settings import ServerSnapshot
-from pgdoctor.diagnostics.values import CONTEXTS, same_value
+from pgdoctor.diagnostics.settings import BUILD_CONSTANTS, ServerSnapshot
+from pgdoctor.diagnostics.values import CONTEXTS, matches_build, same_value
 from pgdoctor.kg.store import GraphStore
 
 __all__ = ["Agreement", "Disagreement", "agreement"]
@@ -47,8 +47,9 @@ class Agreement:
 def agreement(store: GraphStore, snapshot: ServerSnapshot) -> Agreement:
     settings = [s for s in snapshot.settings if not s.is_custom]
     facts = parameter_facts(store, (s.name for s in settings), snapshot.version)
-    counts: dict[str, Counter[str]] = {a: Counter() for a in ("exists", "context", "bootValue")}
+    counts: dict[str, Counter[str]] = {a: Counter() for a in ("exists", "context", "default")}
     disagreements: list[Disagreement] = []
+    constants = snapshot.build_constants()
     missing: list[str] = []
 
     def record(
@@ -73,7 +74,20 @@ def agreement(store: GraphStore, snapshot: ServerSnapshot) -> Agreement:
         graph_context = CONTEXTS.get(context.value or "") if context else None
         record(s.name, "context", context, s.context,
                None if graph_context is None else graph_context == s.context)  # fmt: skip
-        default = f.get("bootValue")
-        record(s.name, "bootValue", default, s.boot_val,
-               None if default is None else same_value(default.value, s.boot_val))  # fmt: skip
+        default = f.get("defaultValue")
+        if default is not None and s.name not in BUILD_CONSTANTS.values():  # not with itself
+            default = default.bound(constants)
+            same = _same_default(default, s.boot_val)
+        else:
+            same = None
+        record(s.name, "default", default, s.boot_val, same)
     return Agreement(counts, tuple(disagreements), tuple(missing))
+
+
+def _same_default(fact: Fact | None, server: str | None) -> bool | None:
+    """A build-dependent default agrees if the server's build is one of them."""
+    if fact is None:
+        return None
+    if fact.value is not None or not fact.alternatives:
+        return same_value(fact.value, server)
+    return matches_build(fact.alternatives, server)

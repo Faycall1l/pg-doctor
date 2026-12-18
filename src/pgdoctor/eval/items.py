@@ -45,6 +45,8 @@ class Item:
     def to_json(self) -> str:
         d = asdict(self)
         d["kind"], d["expect"] = self.kind.value, self.expect.value
+        if d["origin"] is None:  # template items: keep files written before the field
+            del d["origin"]
         return json.dumps(d, ensure_ascii=False, sort_keys=True)
 
     @classmethod

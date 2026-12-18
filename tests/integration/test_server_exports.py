@@ -19,6 +19,9 @@ EXPORTS = sorted((ROOT / "bench" / "servers").glob("settings-*.csv"))
 
 # Debian's packages patch this parameter in; it is not in the PostgreSQL tree.
 DISTRIBUTION_PATCHES = {"extension_destdir"}
+# The images rewrite DEFAULT_PGSOCKET_DIR in pg_config_manual.h before building
+# (docker-library/postgres Dockerfiles, "matching Debian").
+PATCHED_DEFAULTS = {("unix_socket_directories", "default")}
 
 pytestmark = pytest.mark.skipif(not GRAPH.exists(), reason="build the graph first")
 
@@ -35,7 +38,7 @@ def _load(tag: str) -> ServerSnapshot:
 @pytest.mark.parametrize("path", EXPORTS, ids=lambda p: p.stem)
 def test_graph_agrees_with_stock_servers(store: GraphStore, path: Path) -> None:
     result = agreement(store, read_csv(path))
-    assert result.disagreements == ()
+    assert {(d.parameter, d.aspect) for d in result.disagreements} <= PATCHED_DEFAULTS
     assert set(result.not_in_graph) <= DISTRIBUTION_PATCHES
 
 
@@ -45,3 +48,16 @@ def test_removed_parameters_match_the_newer_server(store: GraphStore) -> None:
     predicted = {f.parameter for f in report.findings if f.kind is Kind.REMOVED}
     actual = {s.name for s in old.settings} - {s.name for s in new.settings}
     assert predicted == actual - DISTRIBUTION_PATCHES
+
+
+def test_default_changes_match_the_newer_server(store: GraphStore) -> None:
+    old, new = _load("12"), _load("18")
+    report = upgrade_report(store, old, new.version)
+    predicted = {f.parameter for f in report.findings if f.kind is Kind.DEFAULT_CHANGED}
+    after = {s.name: s.boot_val for s in new.settings}
+    actual = {
+        s.name
+        for s in old.settings
+        if s.is_default and s.name in after and s.boot_val != after[s.name]
+    } - {"server_version", "server_version_num"}  # the release itself
+    assert predicted == actual

@@ -23,6 +23,7 @@ __all__ = [
     "Group",
     "Token",
     "conditions_by_line",
+    "enclosing_conditions",
     "evaluate_condition",
     "macros_in",
     "parse_initializer",
@@ -111,42 +112,63 @@ def conditions_by_line(lines: Sequence[str]) -> list[tuple[str, ...] | None]:
     Only conditional directives open or close branches; other directives
     (`#define`, `#include`) are reported as None and otherwise ignored.
     """
+    stacks = enclosing_conditions(lines)
+    directives = _directive_lines(lines)
+    return [None if d else stack for stack, d in zip(stacks, directives, strict=True)]
+
+
+def enclosing_conditions(lines: Sequence[str]) -> list[tuple[str, ...]]:
+    """For each line, directive lines included, the branch conditions it is under.
+
+    A conditional directive is reported under the conditions that enclose it,
+    not the branch it opens; a `#define` under those of its branch.
+    """
     # Each frame: (conditions of earlier branches, condition of the current branch).
     frames: list[tuple[list[str], str]] = []
-    out: list[tuple[str, ...] | None] = []
+    out: list[tuple[str, ...]] = []
     continued = False
     for no, text in enumerate(lines, start=1):
         if continued:  # continuation of a multi-line directive
             continued = text.rstrip().endswith("\\")
-            out.append(None)
+            out.append(tuple(cond for _, cond in frames))
             continue
         d = _directive(text)
         if d is not None:
             continued = text.rstrip().endswith("\\")
-        if d is None:
+        name, arg = d if d is not None else ("", "")
+        if name in ("elif", "else", "endif"):
+            if not frames:
+                raise CSyntaxError(f"#{name} without #if", no)
+            earlier, current = frames.pop()
             out.append(tuple(cond for _, cond in frames))
+            if name != "endif":
+                earlier = [*earlier, current]
+                negated = " && ".join(f"!({c})" for c in earlier)
+                frames.append((earlier, negated if name == "else" else f"{negated} && ({arg})"))
             continue
-        name, arg = d
+        out.append(tuple(cond for _, cond in frames))
         if name == "ifdef":
             frames.append(([], f"defined({arg})"))
         elif name == "ifndef":
             frames.append(([], f"!defined({arg})"))
         elif name == "if":
             frames.append(([], arg))
-        elif name in ("elif", "else"):
-            if not frames:
-                raise CSyntaxError(f"#{name} without #if", no)
-            earlier, current = frames.pop()
-            earlier = [*earlier, current]
-            negated = " && ".join(f"!({c})" for c in earlier)
-            frames.append((earlier, negated if name == "else" else f"{negated} && ({arg})"))
-        elif name == "endif":
-            if not frames:
-                raise CSyntaxError("#endif without #if", no)
-            frames.pop()
-        out.append(None)
     if frames:
         raise CSyntaxError("unterminated #if", len(lines))
+    return out
+
+
+def _directive_lines(lines: Sequence[str]) -> list[bool]:
+    out: list[bool] = []
+    continued = False
+    for text in lines:
+        if continued:
+            continued = text.rstrip().endswith("\\")
+            out.append(True)
+            continue
+        is_directive = _directive(text) is not None
+        continued = is_directive and text.rstrip().endswith("\\")
+        out.append(is_directive)
     return out
 
 

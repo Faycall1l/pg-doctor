@@ -18,7 +18,8 @@ change context at the target version, each with the source lines it rests on.
 4. An LLM translates a question into SPARQL over that graph, runs it, repairs
    it on errors, and answers from the rows with citations or abstains.
 5. Diagnostics compare a server's `pg_settings` with the graph at its version
-   and at an upgrade target (ADR-0006); no LLM is involved.
+   and at an upgrade target (ADR-0006), with defaults resolved through the
+   tree's macros and enum tables (ADR-0007); no LLM is involved.
 6. Evaluate on question sets with version traps and unanswerable items, against
    text-retrieval and closed-book baselines (`bench/README.md`).
 
@@ -31,7 +32,11 @@ Graph: 21 releases (9.6.0 to 19.0), 457 parameters, 264 SQLSTATE codes.
 Held-out free-form questions (bench v2, run once): strict accuracy 0.921
 [0.871, 0.964] and no wrong answers among those answered, against 0.550 for
 BM25 retrieval over the same sources. Release notes and reference docs are
-not ingested yet. `CHANGELOG.md` lists what works; nothing else is implied.
+not ingested yet. Diagnostics on five stock servers (12 to 18): no disagreement
+on existence or context, one on defaults (a packaging patch), and the upgrade
+check from 12.22 to 18.7 matches the real servers' removed parameters and
+default changes exactly (`docs/research/EXPERIMENTS.md`). `CHANGELOG.md` lists
+what works; nothing else is implied.
 
 ## Development
 
