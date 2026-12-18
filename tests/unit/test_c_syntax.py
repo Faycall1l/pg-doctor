@@ -5,6 +5,7 @@ from pgdoctor.sources.c_syntax import (
     Group,
     Token,
     conditions_by_line,
+    enclosing_conditions,
     evaluate_condition,
     macros_in,
     parse_initializer,
@@ -131,3 +132,22 @@ def test_render_merges_adjacent_strings_and_quotes() -> None:
 )
 def test_render_unary_signs(source: str, expected: str) -> None:
     assert render(tokenize(source)) == expected
+
+
+def test_enclosing_conditions_cover_directive_lines() -> None:
+    lines = [
+        "#ifdef USE_PREFETCH",
+        "#define DEFAULT_IO 1",
+        "#else",
+        "#define DEFAULT_IO 0",
+        "#endif",
+        "#define OTHER 2",
+    ]
+    assert enclosing_conditions(lines) == [
+        (),
+        ("defined(USE_PREFETCH)",),
+        (),
+        ("!(defined(USE_PREFETCH))",),
+        (),
+        (),
+    ]
