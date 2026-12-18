@@ -249,9 +249,7 @@ def _extract(results: Path, items: list[Item]) -> int:
             if d["item_id"] in done:
                 continue
             try:
-                value = (
-                    extract(model, by_id[d["item_id"]], d["answer"]) if d["answered"] else "none"
-                )
+                value = extract(model, by_id[d["item_id"]], d["answer"]) if d["answered"] else None
             except LlmError as e:
                 print(f"error at {d['item_id']}: {e} (rerun to resume)", file=sys.stderr)
                 return 1

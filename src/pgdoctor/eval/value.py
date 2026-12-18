@@ -58,42 +58,52 @@ _INSTRUCTIONS = {
 }
 
 _EXTRACT_SYSTEM = """You read an answer to a PostgreSQL question and extract the value it gives. \
-Reply with one JSON object: {"value": "<value>"}. Use "none" if the answer does not give one. \
-Do not correct the answer or add knowledge."""
+Reply with one JSON object: {"value": "<value>"}. Use {"value": null} if the answer does not give \
+one, and "(empty)" if it says the value is empty (an empty string). Do not correct the answer or \
+add knowledge."""
+
+# The gold form of an empty value: a token match cannot find the empty string.
+EMPTY = "(empty)"
 
 
 def expected_values(item: Item) -> tuple[str, ...]:
     if item.kind is Kind.CONTEXT:
         return tuple(CONTEXT_EFFECT[v] for v in item.gold_values)
-    return item.gold_values
+    return tuple(v if v else EMPTY for v in item.gold_values)
 
 
-def extract(model: ChatModel, item: Item, answer: str) -> str:
+def extract(model: ChatModel, item: Item, answer: str) -> str | None:
+    """The value the answer gives, or None when it gives none.
+
+    None is not the string "none", which is a value some parameters take
+    (log_statement = none).
+    """
     instruction = _INSTRUCTIONS.get(item.kind)
     if instruction is None:
-        return "none"
+        return None
     user = f"Question: {item.question}\nAnswer: {answer}\nInstruction: {instruction}"
-    # A transport failure propagates: recording "none" would score a server
+    # A transport failure propagates: recording no value would score a server
     # outage as a wrong answer. Only an unreadable reply counts as no value.
     text = model.complete([Message("system", _EXTRACT_SYSTEM), Message("user", user)])
     try:
         reply = parse_json_reply(text)
     except LlmError:
-        return "none"
-    return str(reply.get("value", "none"))
+        return None
+    value = reply.get("value")
+    return None if value is None else str(value)
 
 
 _SPLIT = re.compile(r"[\s,;()]+")
 
 
 def value_correct(item: Item, value: str | None) -> bool:
-    if value is None or value.strip().lower() in ("", "none"):
+    if value is None or not value.strip():
         return False
     tokens = [t for t in _SPLIT.split(value) if t] + [value]
     return all(value_matches(g, tokens) for g in expected_values(item))
 
 
-def load_values(path: Path) -> dict[str, str]:
+def load_values(path: Path) -> dict[str, str | None]:
     if not path.exists():
         return {}
     return {
@@ -103,7 +113,7 @@ def load_values(path: Path) -> dict[str, str]:
 
 
 def value_report(
-    items: Sequence[Item], answered: dict[str, bool], values: dict[str, str], seed: int = 0
+    items: Sequence[Item], answered: dict[str, bool], values: dict[str, str | None], seed: int = 0
 ) -> tuple[Interval, dict[str, Interval]]:
     """Value accuracy on answerable items (abstentions count as wrong), overall and by kind."""
     scored = [
@@ -121,7 +131,7 @@ def value_report(
 
 
 def strict_accuracy(
-    items: Sequence[Item], records: Sequence[Record], values: dict[str, str], seed: int = 0
+    items: Sequence[Item], records: Sequence[Record], values: dict[str, str | None], seed: int = 0
 ) -> Interval:
     """Answerable items that are both grounded (gold evidence) and value-correct.
 

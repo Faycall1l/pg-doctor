@@ -190,7 +190,7 @@ def test_extract_unreadable_reply_is_no_value() -> None:
         def complete(self, messages: list[Message]) -> str:
             return "not json"
 
-    assert extract(Garbled(), ITEM, "The default is 10.") == "none"
+    assert extract(Garbled(), ITEM, "The default is 10.") is None
 
 
 # --- free-form rewrites -------------------------------------------------------

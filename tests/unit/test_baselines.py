@@ -119,3 +119,12 @@ def test_versioned_rag_keeps_release_notes_up_to_the_version() -> None:
     assert "parameter wal_keep_size" in prompt
     assert "13.0 release notes" in prompt
     assert "13.5 release notes" not in prompt
+
+
+def test_none_and_empty_are_values_not_sentinels() -> None:
+    log_statement = item(Kind.DEFAULT, ("none",))
+    assert value_correct(log_statement, "none")
+    assert not value_correct(log_statement, None)
+    empty = item(Kind.DEFAULT, ("",))
+    assert value_correct(empty, "(empty)")
+    assert not value_correct(empty, "")
