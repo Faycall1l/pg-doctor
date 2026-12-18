@@ -23,6 +23,7 @@ change context at the target version, each with the source lines it rests on.
 6. Evaluate on question sets with version traps and unanswerable items, against
    text-retrieval and closed-book baselines (`bench/README.md`).
 
+Short technical report: `docs/REPORT.md`.
 Design and references: `docs/ARCHITECTURE.md`, `docs/METHODS.md`, `docs/adr/`.
 Prior work: `docs/research/related-work.md`.
 
