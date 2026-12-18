@@ -1,0 +1,9 @@
+server_version_num,name,setting,unit,boot_val,source,context,vartype,pending_restart
+120022,checkpoint_completion_target,0.5,,0.5,default,sighup,real,f
+120022,fsync,on,,on,default,sighup,bool,f
+120022,max_connections,200,,100,configuration file,postmaster,integer,t
+120022,pg_stat_statements.max,5000,,5000,configuration file,postmaster,integer,f
+120022,shared_buffers,16384,8kB,1024,configuration file,postmaster,integer,f
+120022,wal_keep_segments,64,,0,configuration file,sighup,integer,f
+120022,wal_level,replica,,replica,default,postmaster,enum,f
+120022,work_mem,4096,kB,4096,default,user,integer,f

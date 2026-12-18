@@ -1,0 +1,113 @@
+"""What a server reports about its settings: one read of `pg_settings`.
+
+The query below is the only thing diagnostics ask of a server (ADR-0006). It
+can run through `diagnostics.connect`, or offline with psql, which writes the
+CSV that `read_csv` reads:
+
+    psql -XAt -c "COPY (<SNAPSHOT_SQL>) TO STDOUT WITH CSV HEADER" > settings.csv
+"""
+
+from __future__ import annotations
+
+import csv
+from collections.abc import Iterable, Mapping
+from dataclasses import dataclass
+from pathlib import Path
+
+from pgdoctor.core.versions import PgVersion
+
+__all__ = ["COLUMNS", "SNAPSHOT_SQL", "ServerSetting", "ServerSnapshot", "read_csv"]
+
+COLUMNS = (
+    "server_version_num",
+    "name",
+    "setting",
+    "unit",
+    "boot_val",
+    "source",
+    "context",
+    "vartype",
+    "pending_restart",
+)
+
+# pending_restart exists from 9.5; every version the graph covers has it.
+SNAPSHOT_SQL = (
+    "SELECT current_setting('server_version_num') AS server_version_num, "
+    "name, setting, unit, boot_val, source, context, vartype, pending_restart "
+    "FROM pg_settings ORDER BY name"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class ServerSetting:
+    """One row of pg_settings, as the server reports it."""
+
+    name: str
+    setting: str | None
+    unit: str | None
+    boot_val: str | None
+    source: str
+    context: str
+    vartype: str
+    pending_restart: bool
+
+    @property
+    def is_default(self) -> bool:
+        """Whether the value comes from the compiled-in default."""
+        return self.source == "default"
+
+    @property
+    def is_custom(self) -> bool:
+        """Extension or user-defined settings (`pg_stat_statements.max`)."""
+        return "." in self.name
+
+
+@dataclass(frozen=True, slots=True)
+class ServerSnapshot:
+    version: PgVersion
+    settings: tuple[ServerSetting, ...]
+
+    @classmethod
+    def from_rows(cls, rows: Iterable[Mapping[str, object]]) -> ServerSnapshot:
+        """Build a snapshot from rows of SNAPSHOT_SQL (CSV or driver rows)."""
+        rows = list(rows)
+        if not rows:
+            raise ValueError("no settings rows")
+        numbers = {int(str(r["server_version_num"])) for r in rows}
+        if len(numbers) != 1:
+            raise ValueError(f"rows disagree on server_version_num: {sorted(numbers)}")
+        settings = tuple(
+            ServerSetting(
+                name=str(r["name"]),
+                setting=_text(r["setting"]),
+                unit=_text(r["unit"]),
+                boot_val=_text(r["boot_val"]),
+                source=str(r["source"]),
+                context=str(r["context"]),
+                vartype=str(r["vartype"]),
+                pending_restart=_flag(r["pending_restart"]),
+            )
+            for r in rows
+        )
+        return cls(PgVersion.from_server_version_num(numbers.pop()), settings)
+
+
+def read_csv(path: Path) -> ServerSnapshot:
+    """Read the CSV written by psql for SNAPSHOT_SQL."""
+    with path.open(newline="") as f:
+        reader = csv.DictReader(f)
+        missing = set(COLUMNS).difference(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"{path}: missing columns {sorted(missing)}")
+        return ServerSnapshot.from_rows(reader)
+
+
+def _text(value: object) -> str | None:
+    # psql writes SQL NULL as an empty CSV field.
+    return None if value is None or value == "" else str(value)
+
+
+def _flag(value: object) -> bool:
+    if isinstance(value, bool):
+        return value
+    return str(value).strip().lower() in ("t", "true", "on", "1")
