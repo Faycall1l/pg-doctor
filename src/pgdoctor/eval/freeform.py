@@ -19,23 +19,28 @@ from dataclasses import replace
 from pgdoctor.agent.llm import ChatModel, LlmError, Message, parse_json_reply
 from pgdoctor.eval.items import Expect, Item
 
-__all__ = ["STYLES", "anchors", "problem", "rewrite"]
+__all__ = ["MAX_OVERLAP", "STYLES", "anchors", "overlap", "problem", "rewrite"]
 
 # Registers assigned round-robin, so the set covers each about equally.
 STYLES = (
     "a terse chat message, lowercase, no greeting",
     "a message that first says what the user is trying to do, then asks",
-    "a message that quotes a line from a config file or a log, then asks",
+    "a message that quotes the relevant line of a postgresql.conf, then asks",
     "an indirect question that does not use the words of the original",
 )
 
 MAX_LENGTH = 400
+# Word-set Jaccard similarity to the template above which a rewrite counts as a
+# copy; a first pass without it left 57 of 168 rewrites at or above 0.8.
+MAX_OVERLAP = 0.8
 ATTEMPTS = 3
 
 _SYSTEM = """You rewrite questions about PostgreSQL as a real user would write them \
 in a support channel. Keep the meaning exactly: same subject, same version, same thing asked. \
 Copy every identifier (parameter names, condition names, SQLSTATE codes) and every version \
-number exactly as written. Do not answer the question and do not add facts or values.
+number exactly as written. Change the wording and sentence structure; do not reuse the \
+original sentence. Do not answer the question, and do not invent error messages, values or \
+other facts about PostgreSQL.
 Reply with one JSON object: {"question": "<rewritten question>"}."""
 
 _IDENTIFIER = re.compile(r"\b(?:[a-z][a-z0-9]*(?:_[a-z0-9]+)+|[0-9A-Z]{5})\b")
@@ -51,6 +56,12 @@ def anchors(item: Item) -> list[str]:
     return found
 
 
+def overlap(a: str, b: str) -> float:
+    """Jaccard similarity of the word sets of two texts."""
+    x, y = set(re.findall(r"\w+", a.lower())), set(re.findall(r"\w+", b.lower()))
+    return len(x & y) / len(x | y) if x | y else 1.0
+
+
 def _mentions(text: str, value: str) -> bool:
     pattern = rf"(?<![\w.]){re.escape(value)}(?![\w.])"
     return re.search(pattern, text, re.IGNORECASE) is not None
@@ -63,6 +74,8 @@ def problem(item: Item, text: str) -> str | None:
         return "the rewrite is empty"
     if len(text) > MAX_LENGTH:
         return f"the rewrite is longer than {MAX_LENGTH} characters"
+    if overlap(origin, text) >= MAX_OVERLAP:
+        return "the rewrite is too close to the original; use different words and structure"
     missing = [a for a in anchors(item) if a.lower() not in text.lower()]
     if missing:
         return "the rewrite must contain, exactly as written: " + ", ".join(missing)

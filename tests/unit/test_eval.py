@@ -234,6 +234,8 @@ def test_freeform_checks_reject_lost_anchors_and_leaked_gold() -> None:
     assert problem(item, "what's the default for wal_keep_size on pg 17.2?") is None
     assert "17.2" in (problem(item, "default of wal_keep_size on pg 17?") or "")
     assert "gives away" in (problem(item, "is wal_keep_size 0 by default on 17.2?") or "")
+    copied = "What default value does wal_keep_size have in PostgreSQL 17.2 ?"
+    assert "too close" in (problem(item, copied) or "")
     # Version digits are not a leak of the value 0.
     assert problem(item, "wal_keep_size default in 17.2 (upgrading from 10.0)?") is None
 
