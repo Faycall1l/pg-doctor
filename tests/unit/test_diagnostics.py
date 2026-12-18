@@ -4,6 +4,7 @@ import pytest
 from support import small_store
 
 from pgdoctor.core.versions import PgVersion
+from pgdoctor.diagnostics.agreement import agreement
 from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
 from pgdoctor.diagnostics.settings import ServerSnapshot, read_csv
 from pgdoctor.diagnostics.upgrade import Kind, Severity, UpgradeReport, upgrade_report
@@ -175,3 +176,27 @@ def test_versions_must_be_covered_and_ordered() -> None:
         report_for(setting("wal_keep_size"), target="20.0")
     with pytest.raises(ValueError, match="not after"):
         report_for(setting("wal_keep_size"), target="9.6.24")
+
+
+# --- agreement with the server ------------------------------------------------------
+
+
+def test_agreement_counts_and_lists_disagreements() -> None:
+    rows = [
+        setting("wal_keep_size", server_version_num="180007", boot_val="0", context="sighup"),
+        setting("trace_locks", server_version_num="180007", boot_val="on", context="superuser"),
+    ]
+    a = agreement(small_store(), ServerSnapshot.from_rows(rows))
+    assert a.rate("exists") == 1.0
+    found = {(d.parameter, d.aspect) for d in a.disagreements}
+    # trace_locks defaults to false in the source; this server row claims on.
+    assert ("trace_locks", "bootValue") in found
+    assert ("wal_keep_size", "bootValue") not in found
+    assert all(d.sources for d in a.disagreements)
+
+
+def test_uncertain_facts_are_not_comparable() -> None:
+    rows = [setting("wal_keep_segments", server_version_num="120000")]
+    a = agreement(small_store(), ServerSnapshot.from_rows(rows))
+    assert a.counts["exists"]["not_comparable"] == 1
+    assert a.rate("exists") is None
