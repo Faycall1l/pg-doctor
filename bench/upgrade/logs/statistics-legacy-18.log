@@ -1,0 +1,13 @@
+--- round 1
+2026-12-18 10:36:28.814 GMT [1] LOG:  unrecognized configuration parameter "stats_temp_directory" in file "/scenario.conf" line 2
+2026-12-18 10:36:28.815 GMT [1] LOG:  unrecognized configuration parameter "vacuum_defer_cleanup_age" in file "/scenario.conf" line 4
+2026-12-18 10:36:28.815 GMT [1] LOG:  unrecognized configuration parameter "old_snapshot_threshold" in file "/scenario.conf" line 5
+2026-12-18 10:36:28.815 GMT [1] LOG:  unrecognized configuration parameter "vacuum_cleanup_index_scale_factor" in file "/scenario.conf" line 6
+2026-12-18 10:36:28.815 GMT [1] FATAL:  configuration file "/scenario.conf" contains errors
+--- round 2
+2026-12-18 10:36:35.097 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-18 10:36:35.098 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-18 10:36:35.098 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-18 10:36:35.103 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-18 10:36:35.113 UTC [72] LOG:  database system was shut down at 2026-12-18 10:36:34 UTC
+2026-12-18 10:36:35.124 UTC [1] LOG:  database system is ready to accept connections
