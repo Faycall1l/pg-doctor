@@ -100,3 +100,22 @@ def test_mcnemar_and_holm() -> None:
     ref = {"a": True, "b": True, "c": False}
     [c] = compare(ref, {"x": {"a": False, "b": True, "c": True}})
     assert (c.only_reference, c.only_other, c.p) == (1, 1, 1.0)
+
+
+NOTES = REPO + "blob/REL_13_23/doc/src/sgml/release-13.sgml#L"
+
+
+def test_versioned_rag_keeps_release_notes_up_to_the_version() -> None:
+    chunks = [
+        *CHUNKS,
+        Chunk(v("13.0"), "REL_13_23", NOTES + "1", "PostgreSQL 13.0 release notes: wal_keep_size"),
+        Chunk(v("13.5"), "REL_13_23", NOTES + "2", "PostgreSQL 13.5 release notes: wal_keep_size"),
+    ]
+    model = Scripted({"answer": "Renamed.", "citations": [1]})
+    TextRag(model, chunks, versioned=True).ask("wal_keep_size", v("13.2"))
+    prompt = model.calls[0][1].content
+    # The nearest source release is 13.0 (notes do not count as releases);
+    # the 13.0 note is in, the 13.5 one is later than the asked version.
+    assert "parameter wal_keep_size" in prompt
+    assert "13.0 release notes" in prompt
+    assert "13.5 release notes" not in prompt

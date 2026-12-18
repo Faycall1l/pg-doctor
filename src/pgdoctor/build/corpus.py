@@ -1,9 +1,11 @@
 """Text corpus for retrieval baselines: the same source files the graph is built from.
 
 One chunk per record, the unit a support engineer would look at: a GUC entry
-(its source lines) or an errcodes.txt line with its section title. Each chunk
-carries the release and a permalink, so a baseline can cite sources the same
-way the agent does.
+(its source lines), an errcodes.txt line with its section title, or a release
+note entry. Each chunk carries the release and a permalink, so a baseline can
+cite sources the same way the agent does. Release notes are all included, not
+only the entries the graph keeps, so retrieval sees at least what the graph
+does.
 """
 
 from __future__ import annotations
@@ -17,8 +19,12 @@ from pgdoctor.core.release import Release
 from pgdoctor.fetch.cache import ArtifactCache
 from pgdoctor.sources.errcodes import ERRCODES_PATH, parse_errcodes
 from pgdoctor.sources.guc import GUC_PATHS_BY_PRECEDENCE, parse_guc
+from pgdoctor.sources.release_notes import ReleaseNoteEntry
 
-__all__ = ["Chunk", "build_corpus", "save_corpus"]
+__all__ = ["NOTES_PREFIX", "Chunk", "build_corpus", "save_corpus"]
+
+# Path prefix of release notes files; their chunks are dated by the note's release.
+NOTES_PREFIX = "doc/src/sgml/release-"
 
 
 @dataclass(frozen=True, slots=True)
@@ -31,7 +37,20 @@ class Chunk:
     text: str
 
 
-def build_corpus(cache: ArtifactCache, releases: Sequence[Release]) -> Iterator[Chunk]:
+def build_corpus(
+    cache: ArtifactCache, releases: Sequence[Release], notes: Sequence[ReleaseNoteEntry] = ()
+) -> Iterator[Chunk]:
+    for note in notes:
+        span = note.provenance
+        label = " > ".join(note.section) or "release notes"
+        yield Chunk(
+            f"{span.ref}:L{span.line_start}:note",
+            str(note.version),
+            span.ref,
+            span.path,
+            span.url,
+            f"PostgreSQL {note.version} release notes ({note.released}), {label}\n{note.text}",
+        )
     for r in releases:
         for path in GUC_PATHS_BY_PRECEDENCE:
             artifact = cache.get(r.commit, path)

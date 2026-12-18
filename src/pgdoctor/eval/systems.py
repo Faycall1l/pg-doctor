@@ -127,7 +127,8 @@ class TextRag:
 
     The nearest release is the latest ingested release at or below the asked
     version; with first-and-latest sampling per major this is a release of
-    the same major whenever one exists.
+    the same major whenever one exists. Release note chunks are dated by the
+    release they describe and kept when it is at or below the asked version.
     """
 
     def __init__(self, model: ChatModel, chunks: Sequence[Chunk], versioned: bool) -> None:
@@ -136,7 +137,7 @@ class TextRag:
         self._index = Bm25([c.text for c in self._chunks])
         self._versioned = versioned
         self.name = "rag-versioned" if versioned else "rag"
-        self._releases = sorted({c.version for c in self._chunks})
+        self._releases = sorted({c.version for c in self._chunks if not _is_note(c)})
 
     def ask(self, question: str, version: PgVersion) -> Result:
         among: list[int] | None = None
@@ -144,7 +145,11 @@ class TextRag:
             older = [r for r in self._releases if r <= version]
             if not older:
                 return Result(False, f"no release at or below {version}", "no_release")
-            among = [i for i, c in enumerate(self._chunks) if c.version == older[-1]]
+            among = [
+                i
+                for i, c in enumerate(self._chunks)
+                if c.version == older[-1] or (_is_note(c) and c.version <= version)
+            ]
         hits = self._index.top(f"{question} PostgreSQL {version}", RAG_TOP_K, among)
         if not hits:
             return Result(False, "nothing retrieved", "no_result")
@@ -160,3 +165,7 @@ class TextRag:
         ]
         sources = tuple(dict.fromkeys(self._chunks[hits[c - 1]].permalink for c in cited))
         return Result(True, reply["answer"], None, sources)
+
+
+def _is_note(chunk: Chunk) -> bool:
+    return "/doc/src/sgml/release-" in chunk.permalink
