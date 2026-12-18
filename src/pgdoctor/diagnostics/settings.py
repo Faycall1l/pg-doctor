@@ -1,10 +1,17 @@
-"""What a server reports about its settings: one read of `pg_settings`.
+"""What a server reports about its settings: a read of `pg_settings`, and
+optionally of `pg_file_settings`.
 
-The query below is the only thing diagnostics ask of a server (ADR-0006). It
-can run through `diagnostics.connect`, or offline with psql, which writes the
-CSV that `read_csv` reads:
+SNAPSHOT_SQL is what diagnostics need from a server (ADR-0006). It can run
+through `diagnostics.connect`, or offline with psql, which writes the CSV that
+`read_csv` reads:
 
     psql -XAt -c "COPY (<SNAPSHOT_SQL>) TO STDOUT WITH CSV HEADER" > settings.csv
+
+FILE_SETTINGS_SQL adds the values as written in the configuration files.
+pg_settings shows a value after parsing (`password_encryption = on` reads as
+md5 in 12), and only the written text tells whether a newer release still
+accepts it. The view is readable by superusers and members of
+pg_read_all_settings; without it, values are not checked.
 """
 
 from __future__ import annotations
@@ -19,10 +26,14 @@ from pgdoctor.core.versions import PgVersion
 __all__ = [
     "BUILD_CONSTANTS",
     "COLUMNS",
+    "FILE_COLUMNS",
+    "FILE_SETTINGS_SQL",
     "SNAPSHOT_SQL",
+    "FileSetting",
     "ServerSetting",
     "ServerSnapshot",
     "read_csv",
+    "read_file_settings_csv",
 ]
 
 COLUMNS = (
@@ -43,6 +54,37 @@ SNAPSHOT_SQL = (
     "name, setting, unit, boot_val, source, context, vartype, pending_restart "
     "FROM pg_settings ORDER BY name"
 )
+
+
+FILE_COLUMNS = ("sourcefile", "sourceline", "name", "setting", "applied", "error")
+FILE_SETTINGS_SQL = (
+    "SELECT sourcefile, sourceline, name, setting, applied, error "
+    "FROM pg_file_settings ORDER BY seqno"
+)
+
+
+@dataclass(frozen=True, slots=True)
+class FileSetting:
+    """One line of a configuration file, as pg_file_settings reports it."""
+
+    sourcefile: str | None
+    sourceline: int | None
+    name: str
+    setting: str | None
+    applied: bool
+    error: str | None
+
+    @classmethod
+    def from_row(cls, r: Mapping[str, object]) -> FileSetting:
+        line = _text(r["sourceline"])
+        return cls(
+            sourcefile=_text(r["sourcefile"]),
+            sourceline=int(line) if line is not None else None,
+            name=str(r["name"]).lower(),  # parameter names are case-insensitive
+            setting=_text(r["setting"]),
+            applied=_flag(r["applied"]),
+            error=_text(r["error"]),
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,6 +120,12 @@ BUILD_CONSTANTS = {"BLCKSZ": "block_size", "XLOG_BLCKSZ": "wal_block_size"}
 class ServerSnapshot:
     version: PgVersion
     settings: tuple[ServerSetting, ...]
+    # Empty when pg_file_settings was not read.
+    file_settings: tuple[FileSetting, ...] = ()
+
+    def written(self) -> dict[str, FileSetting]:
+        """The line that takes effect for each name set in a file: the last one."""
+        return {f.name: f for f in self.file_settings}
 
     def build_constants(self) -> dict[str, str]:
         """Values of BUILD_CONSTANTS for this server's build."""
@@ -121,6 +169,16 @@ def read_csv(path: Path) -> ServerSnapshot:
         if missing:
             raise ValueError(f"{path}: missing columns {sorted(missing)}")
         return ServerSnapshot.from_rows(reader)
+
+
+def read_file_settings_csv(path: Path) -> tuple[FileSetting, ...]:
+    """Read the CSV written by psql for FILE_SETTINGS_SQL."""
+    with path.open(newline="") as f:
+        reader = csv.DictReader(f)
+        missing = set(FILE_COLUMNS).difference(reader.fieldnames or ())
+        if missing:
+            raise ValueError(f"{path}: missing columns {sorted(missing)}")
+        return tuple(FileSetting.from_row(r) for r in reader)
 
 
 def _text(value: object) -> str | None:
