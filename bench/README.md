@@ -135,3 +135,9 @@ Limitations of v2:
   gold value (checked).
 - Rewrites were read in samples, not all verified by hand.
 
+Results (run once, `qwen3.5-9b-long`, agent at `d5ae902`): PG-Doctor value and
+strict accuracy 0.921 [0.871, 0.964], abstention recall 1.000, no wrong
+answers among the 129 answered; text RAG 0.550, version-filtered RAG 0.550,
+closed-book 0.336 (Holm-corrected p ≤ 2.7e-10 against each). Details in
+`docs/research/EXPERIMENTS.md`.
+
