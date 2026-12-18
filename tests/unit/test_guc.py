@@ -13,6 +13,7 @@ from pgdoctor.sources.guc import (
     GucType,
     parse_guc,
     parse_guc_dat,
+    parse_old_names,
 )
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "postgres"
@@ -146,3 +147,14 @@ def test_dat_malformed(text: str, message: str) -> None:
 def test_unknown_path() -> None:
     with pytest.raises(ValueError, match="not a GUC definition file"):
         parse_guc("", "REL_17_2", "src/other.c")
+
+
+def test_old_names_of_guc_c() -> None:
+    text = (FIXTURES / "guc.c.REL9_6_24").read_text()
+    pairs = parse_old_names(text, "REL9_6_24")
+    assert [(p.old, p.current) for p in pairs] == [
+        ("sort_mem", "work_mem"),
+        ("vacuum_mem", "maintenance_work_mem"),
+    ]
+    assert pairs[0].provenance.url.endswith("guc.c#L3836")
+    assert parse_old_names("int x;", "REL9_6_24") == []
