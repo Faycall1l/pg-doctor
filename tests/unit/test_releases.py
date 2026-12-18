@@ -2,7 +2,12 @@ import pytest
 
 from pgdoctor.core.release import Release
 from pgdoctor.core.versions import PgVersion
-from pgdoctor.fetch.releases import list_releases, parse_ls_remote, select_releases
+from pgdoctor.fetch.releases import (
+    add_releases,
+    list_releases,
+    parse_ls_remote,
+    select_releases,
+)
 
 LS_REMOTE = """\
 d31084e9d1118b25fd16580d9d8c2924b5740dff\trefs/tags/PG95-1_01
@@ -55,3 +60,13 @@ def test_live_tag_list() -> None:
     tags = {r.tag for r in releases}
     assert {"REL9_6_24", "REL_17_2"} <= tags
     assert all(len(r.commit) == 40 for r in releases)
+
+
+def test_added_releases_keep_the_pinned_ones() -> None:
+    available = parse_ls_remote(LS_REMOTE)
+    pinned = select_releases(available, since=v("9.6"))
+    extra = sorted(set(available) - set(pinned))[0]
+    merged = add_releases(pinned, available, [extra.version, pinned[0].version])
+    assert merged == sorted([*pinned, extra])
+    with pytest.raises(ValueError, match="no release tag"):
+        add_releases(pinned, available, [v("99.1")])
