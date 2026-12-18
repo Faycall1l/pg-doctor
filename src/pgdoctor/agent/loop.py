@@ -15,6 +15,7 @@ Abstention reasons are a closed set (METHODS §4).
 from __future__ import annotations
 
 import json
+import re
 from dataclasses import dataclass, field
 from enum import Enum
 
@@ -29,6 +30,7 @@ from pgdoctor.agent.grounding import (
     coverage,
     definitions,
     gaps,
+    note_count,
     schema_summary,
 )
 from pgdoctor.agent.guard import ROW_LIMIT, QueryRejected, guard
@@ -132,6 +134,7 @@ class Agent:
             "".join(
                 f"\n- {b.identifier} ({b.kind}, matched from '{b.via}') <{b.iri}>; aspects: "
                 + ", ".join(aspects_of(self._store, b))
+                + _notes_mentioning(note_count(self._store, b))
                 for b in bound
             )
             or " none"
@@ -170,12 +173,8 @@ class Agent:
                     rows = self._store.select(admitted.text)[:ROW_LIMIT]
             except QueryRejected as e:
                 attempt.steps.append(Step(sparql, "rejected", str(e)))
-                messages.append(
-                    Message(
-                        "user",
-                        prompts.QUERY_FEEDBACK.format(problem=f"The query was rejected: {e}"),
-                    )
-                )
+                problem = f"The query was rejected: {e}" + _syntax_hint(str(e))
+                messages.append(Message("user", prompts.QUERY_FEEDBACK.format(problem=problem)))
                 continue
             except (SyntaxError, OSError, ValueError) as e:
                 attempt.steps.append(Step(sparql, "error", str(e)))
@@ -215,6 +214,18 @@ class Agent:
                     "on the statement the answer rests on.",
                 )
                 continue
+            if _reads_notes(admitted.text) and not _cites_notes(rows) and not attempt.rows:
+                # Note text without its permalink: the answer would rest on a
+                # source it cannot cite.
+                attempt.steps.append(Step(sparql, "unsourced", "note text without its source"))
+                attempt.sparql, attempt.rows = admitted.text, rows
+                _feedback(
+                    messages,
+                    "The rows carry release note text but not the notes' permalinks, so an "
+                    "answer using them cannot cite them. Also select ?noteSource with "
+                    "?e prov:wasDerivedFrom/pgd:permalink ?noteSource on the note entry.",
+                )
+                continue
             if not _scoped(admitted.text) and not attempt.rows:
                 attempt.steps.append(Step(sparql, "unscoped", "no version filter or range"))
                 attempt.sparql, attempt.rows = admitted.text, rows
@@ -248,6 +259,10 @@ class Agent:
             rows=numbered,
             glossary=glossary,
         )
+        if str(version.ordinal) in attempt.sparql:
+            # Models read the sources' release names as the releases a row holds
+            # at; say plainly that the query already restricted rows to the version.
+            user += prompts.ANSWER_FILTERED.format(version=version)
         messages = [Message("system", prompts.ANSWER_SYSTEM), Message("user", user)]
         steps = tuple(attempt.steps)
         try:
@@ -286,6 +301,18 @@ def _sourced(rows: list[dict[str, str | None]]) -> bool:
     return any(v and v.startswith(_PERMALINK_PREFIX) for r in rows for v in r.values())
 
 
+_NOTES_FILE = "/doc/src/sgml/release-"
+
+
+def _reads_notes(query: str) -> bool:
+    return "ReleaseNoteEntry" in query or "pgd:mentions" in query
+
+
+def _cites_notes(rows: list[dict[str, str | None]]) -> bool:
+    """Whether any row holds a release notes permalink."""
+    return any(v and _NOTES_FILE in v for r in rows for v in r.values())
+
+
 def _scoped(query: str) -> bool:
     """Whether the query constrains or reports the releases its rows hold for."""
     return any(term in query for term in ("Ordinal", "firstObserved", "lastObserved"))
@@ -298,4 +325,22 @@ def _feedback(messages: list[Message], problem: str) -> None:
 def _describe(near: tuple[Gap, ...]) -> str:
     return "; ".join(
         f"{g.identifier} {g.aspect} changed between {g.last_seen} and {g.next_seen}" for g in near
+    )
+
+
+def _notes_mentioning(n: int) -> str:
+    return f"; mentioned by {n} release note entries" if n else ""
+
+
+_MISPLACED_MODIFIER = re.compile(r"found '(ORDER|LIMIT|GROUP|OFFSET)'")
+
+
+def _syntax_hint(error: str) -> str:
+    """A targeted hint for parse errors models repeat when given only the message."""
+    m = _MISPLACED_MODIFIER.search(error)
+    if m is None:
+        return ""
+    return (
+        f"\n{m[1]} must come after the closing brace of the WHERE block, "
+        "as in SELECT ... WHERE { ... } ORDER BY ?o LIMIT 5."
     )

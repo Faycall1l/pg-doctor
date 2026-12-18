@@ -28,6 +28,7 @@ __all__ = [
     "coverage",
     "definitions",
     "gaps",
+    "note_count",
     "schema_summary",
 ]
 
@@ -124,6 +125,14 @@ def aspects_of(store: GraphStore, subject: BoundSubject) -> list[str]:
         _P + f"SELECT DISTINCT ?a WHERE {{ ?st pgd:about <{subject.iri}> ; pgd:aspect ?a }}"
     )
     return sorted(f"pgd:{_local(r['a'])}" for r in rows)
+
+
+def note_count(store: GraphStore, subject: BoundSubject) -> int:
+    """How many release note entries mention the subject."""
+    rows = store.select(
+        _P + f"SELECT (COUNT(?e) AS ?n) WHERE {{ ?e pgd:mentions <{subject.iri}> }}"
+    )
+    return int(rows[0]["n"] or 0) if rows else 0
 
 
 @dataclass(frozen=True, slots=True)

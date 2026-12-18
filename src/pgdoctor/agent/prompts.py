@@ -23,6 +23,12 @@ value is written pgd:unset true instead of pgd:value. Build-dependent values use
 pgd:alternative nodes with pgd:condition and pgd:value. Set-valued aspects (pgd:flag, \
 pgd:macro) have one statement per member in pgd:member. Enumerated values (types, contexts, \
 groups, severities, SQLSTATE classes) are skos:Concept nodes with skos:notation.
+Release notes are not statements: each change a release's notes list is a \
+pgd:ReleaseNoteEntry linked to the parameters it names:
+  ?e a pgd:ReleaseNoteEntry ; pgd:mentions ?subject ; pgd:noteVersion ?release ; \
+pgd:noteOrdinal ?o ; pgd:migration ?migration ; pgd:text ?text ;
+     prov:wasDerivedFrom/pgd:permalink ?source .
+Entries exist for every minor release, including those no statement observed.
 
 {schema}
 
@@ -33,6 +39,15 @@ Rules
 first a question of whether it exists at V: query pgd:exists.
 - Filter on the version ordinal for questions about one version; for questions about \
 history (when was X added, removed or changed) select ?from and ?to instead.
+- For the default of a parameter, query pgd:defaultValue: the default as a server reports it, \
+with the source's macros and enum names resolved. pgd:bootValue is the C expression as written.
+- For why something changed, what replaces it, or what to do when upgrading, also query \
+release note entries that mention the subject (pgd:migration true marks incompatibilities). \
+Do not filter notes on the version ordinal; order them by ?o. A note's source is a different \
+node from a statement's: if one query selects both, bind them to different variables \
+(?source and ?noteSource), or the query returns nothing.
+- A name that is no longer a parameter may still be accepted as an old name of another: \
+pgd:oldName statements, with the old name in pgd:member.
 - Each statement node has exactly one pgd:aspect: use a separate variable (?st1, ?st2, ...) \
 for each aspect you need.
 - skos:definition exists only for parameter contexts; other concepts have skos:notation only. \
@@ -55,11 +70,17 @@ Question: Does changing max_connections need a restart in version V?
 pgd:lastOrdinal ?l ; prov:wasDerivedFrom/pgd:permalink ?source . ?c skos:notation ?context ; \
 skos:definition ?definition . FILTER (?f <= VERSION_ORDINAL && VERSION_ORDINAL <= ?l) }}"}}
 
-Question: When did the compiled-in default of checkpoint_completion_target change?
+Question: When did the default of checkpoint_completion_target change?
 {{"sparql": "SELECT ?value ?from ?to ?source WHERE {{ ?p dcterms:identifier \
-\\"checkpoint_completion_target\\" . ?st pgd:about ?p ; pgd:aspect pgd:bootValue ; \
+\\"checkpoint_completion_target\\" . ?st pgd:about ?p ; pgd:aspect pgd:defaultValue ; \
 pgd:value ?value ; pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ; \
 prov:wasDerivedFrom/pgd:permalink ?source }} ORDER BY ?from"}}
+
+Question: Why was stats_temp_directory removed, and what should I do about it?
+{{"sparql": "SELECT ?release ?migration ?text ?source WHERE {{ ?p dcterms:identifier \
+\\"stats_temp_directory\\" . ?e a pgd:ReleaseNoteEntry ; pgd:mentions ?p ; \
+pgd:noteVersion ?release ; pgd:noteOrdinal ?o ; pgd:migration ?migration ; pgd:text ?text ; \
+prov:wasDerivedFrom/pgd:permalink ?source }} ORDER BY ?o"}}
 
 Question: Which SQLSTATE code has the condition name undefined_table? (bound subject: 42P01 \
 <https://faycall1l.github.io/pg-doctor/id/sqlstate/42P01>, matched from 'undefined_table')
@@ -87,8 +108,10 @@ or, when the rows do not answer the question,
   {{"abstain": "not_in_graph", "detail": "<what is missing>"}}
 
 Every claim in the answer must be supported by a cited row. Mention version ranges when the \
-rows give them. Values of compiled-in defaults are C expressions as written in the source; \
-report them as such.
+rows give them. Report values as the rows give them: pgd:defaultValue is the default as a \
+server reports it (arithmetic such as 64 * 1024 may be left unevaluated; you may give the \
+result), pgd:bootValue the C expression as written in the source. Release note text explains \
+a change; when you use it, quote or summarise it and cite its row.
 
 How to read the rows: each fact holds over a run of releases, and its source links point to \
 the first and last releases where it was observed, not to the asked version. When the query \
@@ -112,4 +135,9 @@ Rows:
 {rows}
 
 Glossary:{glossary}
+"""
+
+ANSWER_FILTERED = """
+The query keeps only facts that hold at {version} (it filters on its version ordinal): every \
+row above is true at {version}, whatever releases its sources name.
 """

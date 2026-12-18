@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 from pgdoctor.build.corpus import build_corpus, save_corpus
-from pgdoctor.build.pipeline import build_graph
+from pgdoctor.build.pipeline import build_graph, release_notes
 from pgdoctor.fetch.cache import ArtifactCache
 from pgdoctor.fetch.github import GitHubRawFetcher
 from pgdoctor.fetch.manifest import load_manifest
@@ -53,7 +53,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"wrote {args.out}")
     if args.corpus is not None:
         cache = ArtifactCache(args.cache, GitHubRawFetcher())
-        n = save_corpus(args.corpus, build_corpus(cache, releases))
+        n = save_corpus(args.corpus, build_corpus(cache, releases, release_notes(cache, releases)))
         print(f"wrote {n} chunks to {args.corpus}")
     return 0
 

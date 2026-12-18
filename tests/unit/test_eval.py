@@ -259,3 +259,24 @@ def test_generate_excludes_subjects() -> None:
     used = frozenset(i.subject for i in first if i.expect is Expect.ANSWER)
     second = generate(small_store(), seed=1, exclude=used)
     assert not {i.subject for i in second if i.expect is Expect.ANSWER} & used
+
+
+def test_feature_items_from_the_fixture_graph() -> None:
+    from support import built
+
+    from pgdoctor.eval.generate_features import generate_features
+    from pgdoctor.kg.store import GraphStore
+
+    store = GraphStore.from_ntriples([built().serialize(format="nt", encoding="utf-8")])
+    items = generate_features(store, seed=3)
+    by_kind = {k: [i for i in items if i.kind is k] for k in Kind}
+    # The fixtures hold guc.c of 9.6.24, which maps sort_mem and vacuum_mem.
+    assert {i.gold_values for i in by_kind[Kind.OLD_NAME]} <= {
+        ("work_mem",),
+        ("maintenance_work_mem",),
+    }
+    assert by_kind[Kind.OLD_NAME]
+    # Resolved defaults are literals, without quotes.
+    assert by_kind[Kind.RESOLVED_DEFAULT]
+    assert all('"' not in i.gold_values[0] for i in by_kind[Kind.RESOLVED_DEFAULT])
+    assert all(i.gold_sources for i in items)

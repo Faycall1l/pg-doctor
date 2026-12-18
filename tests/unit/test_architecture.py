@@ -15,7 +15,8 @@ ALLOWED = {
     "kg": {"core", "sources", "kg"},
     "build": {"core", "fetch", "sources", "kg", "build"},
     "agent": {"core", "kg", "agent"},
-    "eval": {"core", "kg", "agent", "eval"},
+    # eval scores diagnostics' value comparison too (diagnostics.values).
+    "eval": {"core", "kg", "agent", "diagnostics", "eval"},
     "diagnostics": {"core", "kg", "diagnostics"},
 }
 

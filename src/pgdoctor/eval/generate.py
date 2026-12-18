@@ -26,7 +26,17 @@ from pgdoctor.core.versions import PgVersion
 from pgdoctor.eval.items import Expect, Item, Kind
 from pgdoctor.kg.store import GraphStore
 
-__all__ = ["DEV_SHARE", "QUOTAS", "generate"]
+__all__ = [
+    "DEV_SHARE",
+    "QUOTAS",
+    "ItemBuilder",
+    "Statement",
+    "generate",
+    "load_statements",
+    "observed_releases",
+    "sample",
+    "split_of",
+]
 
 # Fraction of subjects in the dev split (by hash of the subject identifier).
 DEV_SHARE = 0.3
@@ -65,7 +75,7 @@ _NUMBER = re.compile(r"^-?\d+(\.\d+)?$")
 
 
 @dataclass(slots=True)
-class _Statement:
+class Statement:
     subject: str
     kind: str  # "parameter" or "sqlstate"
     aspect: str
@@ -77,8 +87,8 @@ class _Statement:
     sources: set[str] = field(default_factory=set)
 
 
-def _load(store: GraphStore) -> list[_Statement]:
-    by_node: dict[str, _Statement] = {}
+def load_statements(store: GraphStore) -> list[Statement]:
+    by_node: dict[str, Statement] = {}
     for r in store.select(_STATEMENTS):
         if r["member"] is not None:
             continue  # set-valued aspects are not asked about in v1
@@ -88,7 +98,7 @@ def _load(store: GraphStore) -> list[_Statement]:
             value = r["value"]
             if value is not None and "#" in value and value.startswith("https://"):
                 value = value.rsplit("#", 1)[-1]  # concept in the ontology: its notation
-            st = by_node[node] = _Statement(
+            st = by_node[node] = Statement(
                 subject=r["id"] or "",
                 kind="parameter" if (r["cls"] or "").endswith("Parameter") else "sqlstate",
                 aspect=r["aspect"] or "",
@@ -102,7 +112,7 @@ def _load(store: GraphStore) -> list[_Statement]:
     return sorted(by_node.values(), key=lambda s: (s.subject, s.aspect, s.first))
 
 
-def _releases(store: GraphStore) -> list[PgVersion]:
+def observed_releases(store: GraphStore) -> list[PgVersion]:
     rows = store.select(
         "PREFIX pgd: <https://faycall1l.github.io/pg-doctor/ns#>\n"
         "SELECT ?v WHERE { ?r a pgd:Release ; pgd:version ?v }"
@@ -110,12 +120,12 @@ def _releases(store: GraphStore) -> list[PgVersion]:
     return sorted(PgVersion.parse(r["v"] or "") for r in rows)
 
 
-def _split(subject: str) -> str:
+def split_of(subject: str) -> str:
     bucket = hashlib.sha256(subject.encode()).digest()[0] / 256
     return "dev" if bucket < DEV_SHARE else "test"
 
 
-class _Builder:
+class ItemBuilder:
     def __init__(self, rng: random.Random) -> None:
         self.rng = rng
         self.items: list[Item] = []
@@ -139,7 +149,7 @@ class _Builder:
         self.items.append(
             Item(
                 id=item_id,
-                split=_split(subject),
+                split=split_of(subject),
                 kind=kind,
                 question=question,
                 version=str(version),
@@ -156,7 +166,7 @@ class _Builder:
 T = TypeVar("T")
 
 
-def _sample(rng: random.Random, pool: Sequence[T], n: int) -> list[T]:
+def sample(rng: random.Random, pool: Sequence[T], n: int) -> list[T]:
     return rng.sample(list(pool), min(n, len(pool)))
 
 
@@ -164,22 +174,22 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
     """Mint items from graph statements; subjects in `exclude` are not used, so a
     new item set can be kept disjoint from an earlier one."""
     rng = random.Random(seed)
-    every = _load(store)
+    every = load_statements(store)
     statements = [s for s in every if s.subject not in exclude]
-    releases = _releases(store)
+    releases = observed_releases(store)
     index = {v: i for i, v in enumerate(releases)}
-    b = _Builder(rng)
+    b = ItemBuilder(rng)
 
-    def observed_in(st: _Statement) -> list[PgVersion]:
+    def observed_in(st: Statement) -> list[PgVersion]:
         return releases[index[st.first] : index[st.last] + 1]
 
     def pick(
-        aspect: str, kind: str, keep: Callable[[_Statement], bool] = lambda s: True
-    ) -> list[_Statement]:
+        aspect: str, kind: str, keep: Callable[[Statement], bool] = lambda s: True
+    ) -> list[Statement]:
         return [s for s in statements if s.aspect == aspect and s.kind == kind and keep(s)]
 
     # EXISTS: version traps at adjacent observed releases with opposite answers.
-    presence: dict[str, list[_Statement]] = defaultdict(list)
+    presence: dict[str, list[Statement]] = defaultdict(list)
     for s in statements:
         if s.aspect == "exists":
             presence[s.subject].append(s)
@@ -200,7 +210,7 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
             "Can PostgreSQL {v} raise error code {x}?",
         ),
     }
-    for a, c in _sample(rng, boundaries, QUOTAS[Kind.EXISTS]):
+    for a, c in sample(rng, boundaries, QUOTAS[Kind.EXISTS]):
         t = templates[a.kind]
         first = b.add(
             Kind.EXISTS,
@@ -245,7 +255,7 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
     ):
         pool = pick(aspect, "parameter", lambda s: s.value is not None)
         by_subject = {s.subject: s for s in pool}  # one statement per subject
-        for s in _sample(rng, sorted(by_subject.values(), key=lambda s: s.subject), QUOTAS[kind]):
+        for s in sample(rng, sorted(by_subject.values(), key=lambda s: s.subject), QUOTAS[kind]):
             v = rng.choice(observed_in(s))
             b.add(
                 kind,
@@ -259,7 +269,7 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
 
     # DEFAULT_CHANGE: exactly two runs with numeric values (excludes literal-to-macro
     # refactors, ADR-0004).
-    defaults: dict[str, list[_Statement]] = defaultdict(list)
+    defaults: dict[str, list[Statement]] = defaultdict(list)
     for s in pick("bootValue", "parameter"):
         defaults[s.subject].append(s)
     changed = [
@@ -267,7 +277,7 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
         for runs in defaults.values()
         if len(runs) == 2 and all(r.value and _NUMBER.match(r.value) for r in runs)
     ]
-    for _old, new in _sample(
+    for _old, new in sample(
         rng, sorted(changed, key=lambda r: r[0].subject), QUOTAS[Kind.DEFAULT_CHANGE]
     ):
         b.add(
@@ -285,7 +295,7 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
 
     # Condition names and codes.
     names = pick("conditionName", "sqlstate", lambda s: s.value is not None)
-    for s in _sample(rng, names, QUOTAS[Kind.CODE_BY_CONDITION]):
+    for s in sample(rng, names, QUOTAS[Kind.CODE_BY_CONDITION]):
         b.add(
             Kind.CODE_BY_CONDITION,
             (
@@ -298,7 +308,7 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
             gold_sources=s.sources,
             n=s.value or "",
         )
-    for s in _sample(rng, names, QUOTAS[Kind.CONDITION_BY_CODE]):
+    for s in sample(rng, names, QUOTAS[Kind.CONDITION_BY_CODE]):
         b.add(
             Kind.CONDITION_BY_CODE,
             (
@@ -361,7 +371,7 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
         and s.next.major == s.last.major
         and s.next.minor - s.last.minor > 1
     ]
-    for s in _sample(rng, gaps, QUOTAS[Kind.CHANGED_IN_GAP]):
+    for s in sample(rng, gaps, QUOTAS[Kind.CHANGED_IN_GAP]):
         assert s.next is not None
         v = PgVersion(s.last.major, rng.randint(s.last.minor + 1, s.next.minor - 1))
         b.add(

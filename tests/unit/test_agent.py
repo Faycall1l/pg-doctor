@@ -17,7 +17,15 @@ from pgdoctor.agent.llm import (
     OpenAICompatibleClient,
     parse_json_reply,
 )
-from pgdoctor.agent.loop import Abstention, Agent, Answer, Reason
+from pgdoctor.agent.loop import (
+    Abstention,
+    Agent,
+    Answer,
+    Reason,
+    _cites_notes,
+    _reads_notes,
+    _syntax_hint,
+)
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.kg.store import GraphStore
 
@@ -476,3 +484,52 @@ def test_answer_prompt_says_false_facts_are_answers() -> None:
 
     assert "pgd:exists false" in prompts.ANSWER_SYSTEM
     assert "Can I set X in V?" in prompts.QUERY_SYSTEM
+
+
+def test_answer_prompt_says_version_filtered_rows_hold_at_the_version() -> None:
+    query = """SELECT ?c ?source WHERE { ?p dcterms:identifier "wal_keep_size" .
+      ?st pgd:about ?p ; pgd:aspect pgd:context ; pgd:value ?c ; pgd:firstOrdinal ?f ;
+          pgd:lastOrdinal ?l ; prov:wasDerivedFrom/pgd:permalink ?source .
+      FILTER (?f <= 1800007 && 1800007 <= ?l) }"""
+    model = Scripted({"sparql": query}, {"answer": "Reload.", "citations": [1]})
+    Agent(store(), model).ask("Does wal_keep_size need a restart?", v("18.7"))
+    assert "every row above is true at 18.7" in model.calls[1][1].content
+    plain = query.replace("FILTER (?f <= 1800007 && 1800007 <= ?l)", "")
+    unfiltered = Scripted({"sparql": plain}, {"answer": "x", "citations": [1]})
+    Agent(store(), unfiltered).ask("Does wal_keep_size need a restart?", v("18.7"))
+    assert "every row above is true" not in unfiltered.calls[-1][1].content
+
+
+def test_misplaced_order_by_gets_a_specific_hint() -> None:
+    hint = _syntax_hint("Expected SelectQuery, found 'ORDER'  (at char 70)")
+    assert "after the closing brace of the WHERE block" in hint
+    assert _syntax_hint("Expected SelectQuery, found 'FILTER'") == ""
+
+
+def test_note_text_without_its_permalink_is_repaired() -> None:
+    assert _reads_notes("SELECT ?t WHERE { ?e a pgd:ReleaseNoteEntry ; pgd:text ?t }")
+    assert not _reads_notes(EXISTS_QUERY)
+    note = "https://github.com/postgres/postgres/blob/REL_13_23/doc/src/sgml/release-13.sgml#L1"
+    assert _cites_notes([{"text": "Rename ...", "noteSource": note}])
+    assert not _cites_notes([{"text": "Rename ...", "source": "https://github.com/x/guc.c"}])
+
+
+UNBOUND_FILTER = """SELECT ?from ?source WHERE { ?p dcterms:identifier "data_sync_retry" .
+  ?st pgd:about ?p ; pgd:aspect pgd:exists ; pgd:value ?e ;
+      pgd:firstObserved/pgd:version ?from ; prov:wasDerivedFrom/pgd:permalink ?source .
+  FILTER (?f <= 1100022 && 1100022 <= ?l) }"""
+
+
+def test_guard_warns_on_filters_that_fail_on_every_row() -> None:
+    unbound = guard(UNBOUND_FILTER).warnings
+    assert any("?f, which no pattern binds" in w for w in unbound)
+    as_string = guard(UNBOUND_FILTER.replace("?f <= 1100022 && 1100022 <= ?l", "?from <= 1100022"))
+    assert any("version string" in w for w in as_string.warnings)
+    fixed = UNBOUND_FILTER.replace(
+        "pgd:value ?e ;", "pgd:value ?e ; pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l ;"
+    )
+    assert guard(fixed).warnings == ()
+    assigned = (
+        "SELECT ?x WHERE { VALUES ?v { 1 } BIND(?v AS ?w) ?s ?p ?x FILTER(?w > 0 && ?v > 0) }"
+    )
+    assert guard(assigned).warnings == ()
