@@ -6,6 +6,7 @@ from support import small_store
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
 from pgdoctor.diagnostics.settings import ServerSnapshot, read_csv
+from pgdoctor.diagnostics.upgrade import Kind, Severity, UpgradeReport, upgrade_report
 from pgdoctor.diagnostics.values import CONTEXTS, same_value
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "diagnostics"
@@ -114,3 +115,63 @@ def test_contexts_cover_every_guc_context() -> None:
     assert set(CONTEXTS.values()) == {
         "internal", "postmaster", "sighup", "superuser-backend", "backend", "superuser", "user",
     }  # fmt: skip
+
+
+# --- upgrade report -----------------------------------------------------------------
+
+
+def setting(name: str, source: str = "default", **kw: object) -> dict[str, object]:
+    row: dict[str, object] = {
+        "server_version_num": "90624", "name": name, "setting": "x", "unit": "",
+        "boot_val": "x", "source": source, "context": "sighup", "vartype": "integer",
+        "pending_restart": "f",
+    }  # fmt: skip
+    return {**row, **kw}
+
+
+def report_for(*rows: dict[str, object], target: str = "18.7") -> UpgradeReport:
+    snap = ServerSnapshot.from_rows(rows)
+    return upgrade_report(small_store(), snap, PgVersion.parse(target))
+
+
+def test_removed_parameter_set_in_a_file_blocks_startup() -> None:
+    r = report_for(setting("wal_keep_segments", "configuration file"))
+    (f,) = r.findings
+    assert (f.kind, f.severity) == (Kind.REMOVED, Severity.BLOCKING)
+    assert "will not start" in f.detail
+    assert f.sources
+
+
+def test_removed_parameter_left_at_default_is_information() -> None:
+    (f,) = report_for(setting("wal_keep_segments")).findings
+    assert (f.kind, f.severity) == (Kind.REMOVED, Severity.INFO)
+
+
+def test_changes_at_unread_releases_are_uncertain() -> None:
+    (f,) = report_for(setting("wal_keep_segments"), target="12.0").findings
+    assert f.kind is Kind.UNCERTAIN
+    assert "9.6.24" in f.detail
+
+
+def test_symbolic_default_changes_are_not_claimed_as_changes() -> None:
+    # update_process_title: platform-dependent at 9.6.24 (no single value),
+    # a macro at 18.7; nothing comparable, so no finding.
+    assert report_for(setting("update_process_title")).findings == ()
+
+
+def test_custom_and_unknown_settings_are_counted_not_checked() -> None:
+    r = report_for(setting("wal_keep_size"), setting("pg_stat_statements.max"), setting("nope_x"))
+    assert r.custom == ("pg_stat_statements.max",)
+    assert r.not_in_graph == ("nope_x",)
+
+
+def test_pending_restart_is_reported() -> None:
+    r = report_for(setting("trace_locks", "configuration file", pending_restart="t"))
+    assert [f.kind for f in r.findings] == [Kind.PENDING_RESTART]
+
+
+def test_versions_must_be_covered_and_ordered() -> None:
+    with pytest.raises(ValueError, match="outside the graph"):
+        report_for(setting("wal_keep_size"), target="20.0")
+    with pytest.raises(ValueError, match="not after"):
+        report_for(setting("wal_keep_size"), target="9.6.24")
