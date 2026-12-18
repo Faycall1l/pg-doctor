@@ -14,3 +14,4 @@ data/build/
 
 # Benchmark runs: raw per-item results; headline numbers go to docs.
 bench/runs/
+.DS_Store
