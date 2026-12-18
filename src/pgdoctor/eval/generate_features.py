@@ -77,9 +77,16 @@ _SYMBOL = re.compile(r"\b[A-Z][A-Z0-9_]*[A-Z0-9]\b")
 _LITERAL = re.compile(r'^(-?\d+(\.\d+)?|"[^"]*"|true|false)$')
 
 
-def generate_features(store: GraphStore, seed: int = 3) -> list[Item]:
+def generate_features(
+    store: GraphStore, seed: int = 3, exclude: frozenset[str] = frozenset()
+) -> list[Item]:
+    """Items on parameters not in `exclude`, so a later set stays disjoint from an
+    earlier one. OLD_NAME items are the exception: guc.c maps only three names,
+    so they cannot be kept apart."""
     rng = random.Random(seed)
-    statements = [s for s in load_statements(store) if s.kind == "parameter"]
+    statements = [
+        s for s in load_statements(store) if s.kind == "parameter" and s.subject not in exclude
+    ]
     releases = observed_releases(store)
     latest = releases[-1]
     b = ItemBuilder(rng)

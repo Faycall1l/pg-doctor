@@ -80,6 +80,7 @@ def main(argv: list[str] | None = None) -> int:
     ft.add_argument("--graph", type=Path, default=DEFAULT_GRAPH)
     ft.add_argument("--out", type=Path, required=True)
     ft.add_argument("--seed", type=int, default=3)
+    ft.add_argument("--exclude", type=Path, action="append", default=[], help="earlier item sets")
     f = sub.add_parser("freeform", help="mint items on unused subjects and rewrite them")
     f.add_argument("--graph", type=Path, default=DEFAULT_GRAPH)
     f.add_argument("--exclude", type=Path, required=True, help="item set whose subjects to avoid")
@@ -111,8 +112,12 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
 
     if args.command in ("generate", "features"):
-        mint = generate if args.command == "generate" else generate_features
-        items = mint(GraphStore.from_ntriples([args.graph]), seed=args.seed)
+        store = GraphStore.from_ntriples([args.graph])
+        if args.command == "generate":
+            items = generate(store, seed=args.seed)
+        else:
+            used = frozenset(i.subject for p in args.exclude for i in load_items(p))
+            items = generate_features(store, seed=args.seed, exclude=used)
         save_items(args.out, items)
         counts = Counter((i.kind.value, i.split) for i in items)
         print(f"wrote {len(items)} items to {args.out}")
