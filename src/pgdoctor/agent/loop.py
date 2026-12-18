@@ -29,6 +29,7 @@ from pgdoctor.agent.grounding import (
     coverage,
     definitions,
     gaps,
+    note_count,
     schema_summary,
 )
 from pgdoctor.agent.guard import ROW_LIMIT, QueryRejected, guard
@@ -132,6 +133,7 @@ class Agent:
             "".join(
                 f"\n- {b.identifier} ({b.kind}, matched from '{b.via}') <{b.iri}>; aspects: "
                 + ", ".join(aspects_of(self._store, b))
+                + _notes_mentioning(note_count(self._store, b))
                 for b in bound
             )
             or " none"
@@ -299,3 +301,7 @@ def _describe(near: tuple[Gap, ...]) -> str:
     return "; ".join(
         f"{g.identifier} {g.aspect} changed between {g.last_seen} and {g.next_seen}" for g in near
     )
+
+
+def _notes_mentioning(n: int) -> str:
+    return f"; mentioned by {n} release note entries" if n else ""
