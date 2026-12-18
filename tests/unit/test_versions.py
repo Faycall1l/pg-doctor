@@ -80,3 +80,16 @@ def test_ordinal_preserves_order() -> None:
 def test_ordinal_out_of_range() -> None:
     with pytest.raises(ValueError, match="ordinal"):
         _ = PgVersion((17,), 1000).ordinal
+
+
+@pytest.mark.parametrize(
+    ("number", "expected"),
+    [(170002, "17.2"), (190000, "19.0"), (100023, "10.23"), (90624, "9.6.24"), (90600, "9.6.0")],
+)
+def test_from_server_version_num(number: int, expected: str) -> None:
+    assert str(PgVersion.from_server_version_num(number)) == expected
+
+
+def test_from_server_version_num_rejects_pre_9() -> None:
+    with pytest.raises(VersionSyntaxError):
+        PgVersion.from_server_version_num(80422)
