@@ -1,7 +1,7 @@
 --- round 1
-2026-12-18 10:42:22.324 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-2026-12-18 10:42:22.326 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
-2026-12-18 10:42:22.326 UTC [1] LOG:  listening on IPv6 address "::", port 5432
-2026-12-18 10:42:22.330 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-2026-12-18 10:42:22.341 UTC [71] LOG:  database system was shut down at 2026-12-18 10:42:22 UTC
-2026-12-18 10:42:22.352 UTC [1] LOG:  database system is ready to accept connections
+2026-12-18 10:52:01.072 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-18 10:52:01.073 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-18 10:52:01.074 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-18 10:52:01.082 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-18 10:52:01.110 UTC [72] LOG:  database system was shut down at 2026-12-18 10:52:00 UTC
+2026-12-18 10:52:01.119 UTC [1] LOG:  database system is ready to accept connections

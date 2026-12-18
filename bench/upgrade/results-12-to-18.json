@@ -82,7 +82,8 @@
     "old": "12",
     "new": "18.7",
     "predicted_blocking": [
-      "db_user_namespace"
+      "db_user_namespace",
+      "password_encryption"
     ],
     "predicted_other": [
       "default_changed:checkpoint_completion_target",
@@ -111,9 +112,7 @@
     ],
     "rounds": 3,
     "new_started": true,
-    "missed": [
-      "password_encryption"
-    ],
+    "missed": [],
     "false_alarms": []
   },
   {

@@ -3,7 +3,7 @@
 For each scenario in bench/upgrade/scenarios (a postgresql.conf fragment):
 
 1. start a stock server of the old image with the fragment included, and
-   export pg_settings (the tool's only input);
+   export pg_settings and pg_file_settings (the tool's input);
 2. run the upgrade check on that export, targeting the new image's version;
 3. start a stock server of the new image with the same fragment and record
    the parameters its log rejects; remove those lines and start again, as an
@@ -30,11 +30,16 @@ import re
 import subprocess
 import sys
 import time
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 
 from pgdoctor.core.versions import PgVersion
-from pgdoctor.diagnostics.settings import SNAPSHOT_SQL, read_csv
+from pgdoctor.diagnostics.settings import (
+    FILE_SETTINGS_SQL,
+    SNAPSHOT_SQL,
+    read_csv,
+    read_file_settings_csv,
+)
 from pgdoctor.diagnostics.upgrade import Severity, upgrade_report
 from pgdoctor.kg.store import GraphStore
 
@@ -117,11 +122,14 @@ def trial(store: GraphStore, scenario: Path, old: str, new: str, out: Path) -> O
     if not ok:
         raise RuntimeError(f"{scenario.name}: the {old} server does not start:\n{log[-2000:]}")
     export = out / "exports" / f"{scenario.stem}-{old}.csv"
-    psql = ("psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "--csv", "-c", SNAPSHOT_SQL)
-    export.write_text(docker("exec", "pgd-trial-old", *psql))
+    psql = ("psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "--csv", "-c")
+    export.write_text(docker("exec", "pgd-trial-old", *psql, SNAPSHOT_SQL))
+    files = out / "exports" / f"{scenario.stem}-{old}.files.csv"
+    files.write_text(docker("exec", "pgd-trial-old", *psql, FILE_SETTINGS_SQL))
     docker("rm", "-f", "pgd-trial-old")
 
-    report = upgrade_report(store, read_csv(export), target)
+    snapshot = replace(read_csv(export), file_settings=read_file_settings_csv(files))
+    report = upgrade_report(store, snapshot, target)
     blocking = sorted(f.parameter for f in report.findings if f.severity is Severity.BLOCKING)
     other = sorted(
         f"{f.kind.value}:{f.parameter}"

@@ -1,13 +1,13 @@
 --- round 1
-2026-12-18 10:42:03.205 GMT [1] LOG:  unrecognized configuration parameter "stats_temp_directory" in file "/scenario.conf" line 2
-2026-12-18 10:42:03.205 GMT [1] LOG:  unrecognized configuration parameter "vacuum_defer_cleanup_age" in file "/scenario.conf" line 4
-2026-12-18 10:42:03.205 GMT [1] LOG:  unrecognized configuration parameter "old_snapshot_threshold" in file "/scenario.conf" line 5
-2026-12-18 10:42:03.205 GMT [1] LOG:  unrecognized configuration parameter "vacuum_cleanup_index_scale_factor" in file "/scenario.conf" line 6
-2026-12-18 10:42:03.206 GMT [1] FATAL:  configuration file "/scenario.conf" contains errors
+2026-12-18 10:51:51.746 GMT [1] LOG:  unrecognized configuration parameter "stats_temp_directory" in file "/scenario.conf" line 2
+2026-12-18 10:51:51.746 GMT [1] LOG:  unrecognized configuration parameter "vacuum_defer_cleanup_age" in file "/scenario.conf" line 4
+2026-12-18 10:51:51.746 GMT [1] LOG:  unrecognized configuration parameter "old_snapshot_threshold" in file "/scenario.conf" line 5
+2026-12-18 10:51:51.746 GMT [1] LOG:  unrecognized configuration parameter "vacuum_cleanup_index_scale_factor" in file "/scenario.conf" line 6
+2026-12-18 10:51:51.746 GMT [1] FATAL:  configuration file "/scenario.conf" contains errors
 --- round 2
-2026-12-18 10:42:10.006 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-2026-12-18 10:42:10.009 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
-2026-12-18 10:42:10.010 UTC [1] LOG:  listening on IPv6 address "::", port 5432
-2026-12-18 10:42:10.015 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-2026-12-18 10:42:10.037 UTC [72] LOG:  database system was shut down at 2026-12-18 10:42:09 UTC
-2026-12-18 10:42:10.044 UTC [1] LOG:  database system is ready to accept connections
+2026-12-18 10:51:54.041 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-18 10:51:54.042 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-18 10:51:54.042 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-18 10:51:54.043 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-18 10:51:54.050 UTC [72] LOG:  database system was shut down at 2026-12-18 10:51:53 UTC
+2026-12-18 10:51:54.054 UTC [1] LOG:  database system is ready to accept connections
