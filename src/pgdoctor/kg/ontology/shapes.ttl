@@ -74,3 +74,16 @@ pgds:Concept a sh:NodeShape ;
     sh:property [ sh:path skos:inScheme ; sh:minCount 1 ; sh:class skos:ConceptScheme ] ;
     sh:property [ sh:path skos:notation ; sh:minCount 1 ; sh:maxCount 1 ] .
 
+
+pgds:ReleaseNoteEntry a sh:NodeShape ;
+    sh:targetClass pgd:ReleaseNoteEntry ;
+    sh:property [ sh:path pgd:noteVersion ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ;
+                  sh:pattern "^[0-9]+(\\.[0-9]+){1,2}$" ] ;
+    sh:property [ sh:path pgd:noteOrdinal ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:integer ] ;
+    sh:property [ sh:path pgd:releaseDate ; sh:maxCount 1 ; sh:datatype xsd:date ] ;
+    sh:property [ sh:path pgd:section ; sh:maxCount 1 ; sh:datatype xsd:string ] ;
+    sh:property [ sh:path pgd:migration ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:boolean ] ;
+    sh:property [ sh:path pgd:text ; sh:minCount 1 ; sh:maxCount 1 ; sh:datatype xsd:string ; sh:minLength 1 ] ;
+    # Only entries that name a known parameter are kept.
+    sh:property [ sh:path pgd:mentions ; sh:minCount 1 ; sh:class pgd:ConfigurationParameter ] ;
+    sh:property [ sh:path prov:wasDerivedFrom ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pgd:SourceSpan ] .

@@ -10,6 +10,7 @@ from rdflib import Graph
 from pgdoctor.core.provenance import Provenance
 from pgdoctor.core.release import Release
 from pgdoctor.fetch.cache import ArtifactCache
+from pgdoctor.kg.notes import add_release_notes
 from pgdoctor.kg.rdf import add_histories, add_releases, new_graph
 from pgdoctor.kg.snapshots import (
     Snapshot,
@@ -23,6 +24,11 @@ from pgdoctor.kg.snapshots import (
 from pgdoctor.kg.vocab import PARAMETER, SQLSTATE
 from pgdoctor.sources.errcodes import ERRCODES_PATH, parse_errcodes
 from pgdoctor.sources.guc import GUC_C_PATHS, GUC_PATHS_BY_PRECEDENCE, parse_guc, parse_old_names
+from pgdoctor.sources.release_notes import (
+    ReleaseNoteEntry,
+    parse_release_notes,
+    release_notes_path,
+)
 from pgdoctor.sources.symbols import SYMBOL_PATHS, SymbolTable, parse_symbols
 
 __all__ = ["BuildError", "BuildResult", "Snapshots", "build_graph", "snapshots"]
@@ -39,6 +45,7 @@ class BuildResult:
     sqlstates: int
     # Symbols left in some resolved default, with the releases they occur in.
     unresolved: dict[str, list[str]]
+    release_notes: int = 0  # entries kept (those naming a known parameter)
 
 
 @dataclass(frozen=True, slots=True)
@@ -108,6 +115,24 @@ def _symbols(cache: ArtifactCache, release: Release) -> SymbolTable:
     return table
 
 
+def release_notes(cache: ArtifactCache, releases: Sequence[Release]) -> list[ReleaseNoteEntry]:
+    """Entries of every major's notes, read at its latest release in `releases`.
+
+    A branch's notes file lists every release of its series up to the tag.
+    """
+    latest: dict[tuple[int, ...], Release] = {}
+    for r in sorted(releases):
+        latest[r.version.major] = r
+    entries: list[ReleaseNoteEntry] = []
+    for major, r in sorted(latest.items()):
+        path = release_notes_path(major)
+        artifact = cache.get(r.commit, path)
+        if artifact is None:
+            raise BuildError(f"{r.tag}: no {path}")
+        entries += parse_release_notes(artifact.text, r.tag, path)
+    return entries
+
+
 def build_graph(cache: ArtifactCache, releases: Sequence[Release]) -> BuildResult:
     snaps = snapshots(cache, releases)
     param_histories = build_histories(snaps.parameters)
@@ -120,4 +145,5 @@ def build_graph(cache: ArtifactCache, releases: Sequence[Release]) -> BuildResul
     add_histories(g, PARAMETER, build_histories(snaps.old_names), releases, presence=False)
     add_histories(g, PARAMETER, build_histories(snaps.enum_labels), releases, presence=False)
     add_histories(g, SQLSTATE, code_histories, releases)
-    return BuildResult(g, len(param_histories), len(code_histories), snaps.unresolved)
+    notes = add_release_notes(g, release_notes(cache, releases), set(param_histories))
+    return BuildResult(g, len(param_histories), len(code_histories), snaps.unresolved, notes)

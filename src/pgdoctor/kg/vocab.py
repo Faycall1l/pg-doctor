@@ -28,6 +28,7 @@ __all__ = [
     "ValueKind",
     "alternative_iri",
     "concept_iri",
+    "note_iri",
     "ontology_path",
     "release_iri",
     "shapes_path",
@@ -141,6 +142,10 @@ def release_iri(tag: str) -> URIRef:
 
 def _digest(*parts: object) -> str:
     return hashlib.sha256("\x1f".join(map(str, parts)).encode()).hexdigest()[:20]
+
+
+def note_iri(p: Provenance) -> URIRef:
+    return ID[f"note/{_digest(p.path, p.ref, p.line_start, p.line_end)}"]
 
 
 def span_iri(p: Provenance) -> URIRef:
