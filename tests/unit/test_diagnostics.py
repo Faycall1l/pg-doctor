@@ -1,11 +1,11 @@
 from pathlib import Path
 
 import pytest
-from support import small_store
+from support import built, small_store
 
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.diagnostics.agreement import agreement
-from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
+from pgdoctor.diagnostics.facts import Fact, Status, coverage, old_names, parameter_facts
 from pgdoctor.diagnostics.settings import ServerSnapshot, read_csv
 from pgdoctor.diagnostics.upgrade import Kind, Severity, UpgradeReport, upgrade_report
 from pgdoctor.diagnostics.values import (
@@ -15,6 +15,7 @@ from pgdoctor.diagnostics.values import (
     matching_condition,
     same_value,
 )
+from pgdoctor.kg.store import GraphStore
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "diagnostics"
 
@@ -274,3 +275,12 @@ def test_build_constants_come_from_the_server() -> None:
     assert bind("((1024 * 1024) / XLOG_BLCKSZ)", constants) == "((1024 * 1024) / 8192)"
     assert same_value(bind("((1024 * 1024) / XLOG_BLCKSZ)", constants), "128") is True
     assert bind("BLCKSZ_EXTRA", constants) == "BLCKSZ_EXTRA"
+
+
+def test_old_names_accepted_at_a_version() -> None:
+    store = GraphStore.from_ntriples([built().serialize(format="nt", encoding="utf-8")])
+    found = old_names(store, ["sort_mem", "work_mem", "nope"], PgVersion.parse("9.6.24"))
+    assert set(found) == {"sort_mem"}
+    current, sources = found["sort_mem"]
+    assert current == "work_mem"
+    assert sources[0].endswith("guc.c#L3836")

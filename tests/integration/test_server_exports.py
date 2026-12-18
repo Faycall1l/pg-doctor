@@ -45,9 +45,12 @@ def test_graph_agrees_with_stock_servers(store: GraphStore, path: Path) -> None:
 def test_removed_parameters_match_the_newer_server(store: GraphStore) -> None:
     old, new = _load("12"), _load("18")
     report = upgrade_report(store, old, new.version)
-    predicted = {f.parameter for f in report.findings if f.kind is Kind.REMOVED}
+    removed = {f.parameter for f in report.findings if f.kind is Kind.REMOVED}
+    renamed = {f.parameter for f in report.findings if f.kind is Kind.RENAMED}
     actual = {s.name for s in old.settings} - {s.name for s in new.settings}
-    assert predicted == actual - DISTRIBUTION_PATCHES
+    assert removed | renamed == actual - DISTRIBUTION_PATCHES
+    # 18 still accepts the old name and maps it to ssl_groups.
+    assert renamed == {"ssl_ecdh_curve"}
 
 
 def test_default_changes_match_the_newer_server(store: GraphStore) -> None:

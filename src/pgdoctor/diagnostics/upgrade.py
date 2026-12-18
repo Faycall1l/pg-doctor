@@ -28,7 +28,7 @@ from dataclasses import dataclass, field
 from enum import Enum
 
 from pgdoctor.core.versions import PgVersion
-from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
+from pgdoctor.diagnostics.facts import Fact, Status, coverage, old_names, parameter_facts
 from pgdoctor.diagnostics.settings import ServerSetting, ServerSnapshot
 from pgdoctor.diagnostics.values import (
     CONTEXTS,
@@ -48,6 +48,8 @@ class Kind(Enum):
     # The server's compiled-in default is no value the source gives at its
     # version: a patched or differently configured build.
     PATCHED_DEFAULT = "patched_default"
+    # Gone under this name, but the target maps the name to its successor.
+    RENAMED = "renamed"
     CONTEXT_CHANGED = "context_changed"
     UNCERTAIN = "uncertain"
     PENDING_RESTART = "pending_restart"
@@ -92,13 +94,16 @@ def upgrade_report(store: GraphStore, snapshot: ServerSnapshot, target: PgVersio
     constants = snapshot.build_constants()
     now = _bound(parameter_facts(store, names, snapshot.version), constants)
     then = _bound(parameter_facts(store, names, target), constants)
+    accepted = old_names(store, names, target)
     findings: list[Finding] = []
     missing: list[str] = []
     for s in settings:
         if s.name not in now and s.name not in then:
             missing.append(s.name)
             continue
-        findings += _compare(s, now.get(s.name, {}), then.get(s.name, {}), target)
+        findings += _compare(
+            s, now.get(s.name, {}), then.get(s.name, {}), target, accepted.get(s.name)
+        )
     findings.sort(key=lambda f: (f.severity.value, f.kind.value, f.parameter))
     return UpgradeReport(
         current=snapshot.version,
@@ -117,7 +122,11 @@ def _bound(
 
 
 def _compare(
-    s: ServerSetting, now: dict[str, Fact], then: dict[str, Fact], target: PgVersion
+    s: ServerSetting,
+    now: dict[str, Fact],
+    then: dict[str, Fact],
+    target: PgVersion,
+    renamed_to: tuple[str, tuple[str, ...]] | None = None,
 ) -> list[Finding]:
     found: list[Finding] = []
     if s.pending_restart:
@@ -136,6 +145,18 @@ def _compare(
         return found
     if exists.status is Status.UNCERTAIN:
         found.append(_uncertain(s.name, exists, target, "presence"))
+        return found
+    if exists.value == "false" and renamed_to is not None:
+        current, sources = renamed_to
+        found.append(
+            Finding(
+                Kind.RENAMED,
+                Severity.INFO if s.is_default else Severity.CHANGE,
+                s.name,
+                f"is {current} at {target}; the old name is still accepted and maps to it",
+                tuple(sorted({*exists.sources, *sources})),
+            )
+        )
         return found
     if exists.value == "false":
         set_in_file = s.source == "configuration file"

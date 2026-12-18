@@ -23,11 +23,11 @@
       "removed:lc_ctype",
       "removed:old_snapshot_threshold",
       "removed:promote_trigger_file",
-      "removed:ssl_ecdh_curve",
       "removed:stats_temp_directory",
       "removed:vacuum_cleanup_index_scale_factor",
       "removed:vacuum_defer_cleanup_age",
-      "removed:wal_keep_segments"
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
     ],
     "rejected": [
       "force_parallel_mode",
@@ -63,11 +63,11 @@
       "removed:old_snapshot_threshold",
       "removed:operator_precedence_warning",
       "removed:promote_trigger_file",
-      "removed:ssl_ecdh_curve",
       "removed:stats_temp_directory",
       "removed:trace_recovery_messages",
       "removed:vacuum_cleanup_index_scale_factor",
-      "removed:vacuum_defer_cleanup_age"
+      "removed:vacuum_defer_cleanup_age",
+      "renamed:ssl_ecdh_curve"
     ],
     "rejected": [
       "wal_keep_segments"
@@ -82,8 +82,7 @@
     "old": "12",
     "new": "18.7",
     "predicted_blocking": [
-      "db_user_namespace",
-      "ssl_ecdh_curve"
+      "db_user_namespace"
     ],
     "predicted_other": [
       "default_changed:checkpoint_completion_target",
@@ -103,7 +102,8 @@
       "removed:trace_recovery_messages",
       "removed:vacuum_cleanup_index_scale_factor",
       "removed:vacuum_defer_cleanup_age",
-      "removed:wal_keep_segments"
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
     ],
     "rejected": [
       "db_user_namespace",
@@ -114,9 +114,7 @@
     "missed": [
       "password_encryption"
     ],
-    "false_alarms": [
-      "ssl_ecdh_curve"
-    ]
+    "false_alarms": []
   },
   {
     "scenario": "standby-trigger",
@@ -142,12 +140,12 @@
       "removed:lc_ctype",
       "removed:old_snapshot_threshold",
       "removed:operator_precedence_warning",
-      "removed:ssl_ecdh_curve",
       "removed:stats_temp_directory",
       "removed:trace_recovery_messages",
       "removed:vacuum_cleanup_index_scale_factor",
       "removed:vacuum_defer_cleanup_age",
-      "removed:wal_keep_segments"
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
     ],
     "rejected": [
       "promote_trigger_file"
@@ -183,9 +181,9 @@
       "removed:lc_ctype",
       "removed:operator_precedence_warning",
       "removed:promote_trigger_file",
-      "removed:ssl_ecdh_curve",
       "removed:trace_recovery_messages",
-      "removed:wal_keep_segments"
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
     ],
     "rejected": [
       "old_snapshot_threshold",
@@ -218,12 +216,12 @@
       "removed:old_snapshot_threshold",
       "removed:operator_precedence_warning",
       "removed:promote_trigger_file",
-      "removed:ssl_ecdh_curve",
       "removed:stats_temp_directory",
       "removed:trace_recovery_messages",
       "removed:vacuum_cleanup_index_scale_factor",
       "removed:vacuum_defer_cleanup_age",
-      "removed:wal_keep_segments"
+      "removed:wal_keep_segments",
+      "renamed:ssl_ecdh_curve"
     ],
     "rejected": [],
     "rounds": 1,

@@ -1,9 +1,10 @@
 --- round 1
-2026-12-18 10:35:37.083 GMT [1] LOG:  unrecognized configuration parameter "wal_keep_segments" in file "/scenario.conf" line 5
-2026-12-18 10:35:37.084 GMT [1] FATAL:  configuration file "/scenario.conf" contains errors
+2026-12-18 10:41:12.981 GMT [1] LOG:  unrecognized configuration parameter "wal_keep_segments" in file "/scenario.conf" line 5
+2026-12-18 10:41:12.981 GMT [1] FATAL:  configuration file "/scenario.conf" contains errors
 --- round 2
-2026-12-18 10:35:40.821 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
-2026-12-18 10:35:40.826 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
-2026-12-18 10:35:40.827 UTC [1] LOG:  listening on IPv6 address "::", port 5432
-2026-12-18 10:35:40.833 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
-2026-12-18 10:35:40.874 UTC [73] LOG:  database system was shut down at 2026-12-18 10:35:40 UTC
+2026-12-18 10:41:17.010 UTC [1] LOG:  starting PostgreSQL 18.7 (Debian 18.7-1.pgdg13+5) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-18 10:41:17.011 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-18 10:41:17.011 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-18 10:41:17.014 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-18 10:41:17.023 UTC [73] LOG:  database system was shut down at 2026-12-18 10:41:16 UTC
+2026-12-18 10:41:17.028 UTC [1] LOG:  database system is ready to accept connections
