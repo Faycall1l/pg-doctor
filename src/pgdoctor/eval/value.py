@@ -50,6 +50,11 @@ _INSTRUCTIONS = {
     'separated by a space (e.g. "0.9 14.0").',
     Kind.CODE_BY_CONDITION: "Give the five-character SQLSTATE code the answer states.",
     Kind.CONDITION_BY_CODE: "Give the condition name the answer states.",
+    Kind.RESOLVED_DEFAULT: "Give the default value the answer states; if it gives an "
+    "expression and its result, give the result.",
+    Kind.OLD_NAME: "Give the name of the parameter the answer says the old name now sets.",
+    Kind.CHANGE_REASON: "Give the release the answer says the change happened in (e.g. 13.0).",
+    Kind.MINOR_ADDED: "Give the release the answer says added the parameter (e.g. 16.4).",
 }
 
 _EXTRACT_SYSTEM = """You read an answer to a PostgreSQL question and extract the value it gives. \

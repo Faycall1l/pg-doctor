@@ -1,6 +1,7 @@
 """Command line for the benchmark.
 
     python -m pgdoctor.eval generate [--graph G] [--out bench/items.v1.jsonl] [--seed 1]
+    python -m pgdoctor.eval features [--graph G] --out bench/items.v3.jsonl [--seed 3]
     python -m pgdoctor.eval freeform --exclude bench/items.v1.jsonl --out bench/items.v2.jsonl
         [--seed 2]
     python -m pgdoctor.eval run --split dev --out bench/runs/NAME.jsonl
@@ -28,6 +29,7 @@ from pgdoctor.agent.loop import Agent
 from pgdoctor.eval.compare import compare
 from pgdoctor.eval.freeform import STYLES, rewrite
 from pgdoctor.eval.generate import generate
+from pgdoctor.eval.generate_features import generate_features
 from pgdoctor.eval.items import Expect, Item, load_items, save_items
 from pgdoctor.eval.run import load_records, run
 from pgdoctor.eval.score import report
@@ -74,6 +76,10 @@ def main(argv: list[str] | None = None) -> int:
     g.add_argument("--graph", type=Path, default=DEFAULT_GRAPH)
     g.add_argument("--out", type=Path, default=DEFAULT_ITEMS)
     g.add_argument("--seed", type=int, default=1)
+    ft = sub.add_parser("features", help="v3: resolved defaults, old names, release notes")
+    ft.add_argument("--graph", type=Path, default=DEFAULT_GRAPH)
+    ft.add_argument("--out", type=Path, required=True)
+    ft.add_argument("--seed", type=int, default=3)
     f = sub.add_parser("freeform", help="mint items on unused subjects and rewrite them")
     f.add_argument("--graph", type=Path, default=DEFAULT_GRAPH)
     f.add_argument("--exclude", type=Path, required=True, help="item set whose subjects to avoid")
@@ -104,8 +110,9 @@ def main(argv: list[str] | None = None) -> int:
     p.add_argument("--split", choices=["dev", "test"])
     args = parser.parse_args(argv)
 
-    if args.command == "generate":
-        items = generate(GraphStore.from_ntriples([args.graph]), seed=args.seed)
+    if args.command in ("generate", "features"):
+        mint = generate if args.command == "generate" else generate_features
+        items = mint(GraphStore.from_ntriples([args.graph]), seed=args.seed)
         save_items(args.out, items)
         counts = Counter((i.kind.value, i.split) for i in items)
         print(f"wrote {len(items)} items to {args.out}")

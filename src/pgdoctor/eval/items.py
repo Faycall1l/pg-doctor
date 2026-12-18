@@ -21,6 +21,11 @@ class Kind(Enum):
     UNKNOWN_SUBJECT = "unknown_subject"  # a name that is not a parameter or code
     VERSION_NOT_COVERED = "version_not_covered"
     CHANGED_IN_GAP = "changed_in_gap"  # the value changed at an unobserved release around V
+    # Item set v3: what resolved defaults, old names and release notes make answerable.
+    RESOLVED_DEFAULT = "resolved_default"  # a default written as a C symbol in the source
+    OLD_NAME = "old_name"  # a former name the server still maps to a parameter
+    CHANGE_REASON = "change_reason"  # which release changed X and why (release notes)
+    MINOR_ADDED = "minor_added"  # which minor release of a branch added X
 
 
 class Expect(Enum):
