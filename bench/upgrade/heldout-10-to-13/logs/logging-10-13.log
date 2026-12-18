@@ -1,0 +1,10 @@
+--- round 1
+2026-12-18 11:42:19.915 UTC [1] LOG:  invalid value for parameter "client_min_messages": "fatal"
+2026-12-18 11:42:19.915 UTC [1] FATAL:  configuration file "/scenario.conf" contains errors
+--- round 2
+2026-12-18 11:42:23.786 UTC [1] LOG:  starting PostgreSQL 13.23 (Debian 13.23-1.pgdg13+1) on aarch64-unknown-linux-gnu, compiled by gcc (Debian 14.2.0-19) 14.2.0, 64-bit
+2026-12-18 11:42:23.787 UTC [1] LOG:  listening on IPv4 address "0.0.0.0", port 5432
+2026-12-18 11:42:23.787 UTC [1] LOG:  listening on IPv6 address "::", port 5432
+2026-12-18 11:42:23.790 UTC [1] LOG:  listening on Unix socket "/var/run/postgresql/.s.PGSQL.5432"
+2026-12-18 11:42:23.793 UTC [59] LOG:  database system was shut down at 2026-12-18 11:42:23 UTC
+2026-12-18 11:42:23.799 UTC [1] LOG:  database system is ready to accept connections
