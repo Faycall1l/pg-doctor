@@ -533,3 +533,13 @@ def test_guard_warns_on_filters_that_fail_on_every_row() -> None:
         "SELECT ?x WHERE { VALUES ?v { 1 } BIND(?v AS ?w) ?s ?p ?x FILTER(?w > 0 && ?v > 0) }"
     )
     assert guard(assigned).warnings == ()
+
+
+def test_lexicon_binds_old_names_to_the_parameter_they_set() -> None:
+    from support import built
+
+    lexicon = Lexicon(GraphStore.from_ntriples([built().serialize(format="nt", encoding="utf-8")]))
+    question = "My old configuration sets sort_mem. What does PostgreSQL 9.6.24 do with it?"
+    (bound,) = lexicon.bind(question)
+    assert (bound.identifier, bound.via) == ("work_mem", "sort_mem, an old name")
+    assert lexicon.unknown_names(question) == []
