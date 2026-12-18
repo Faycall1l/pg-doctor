@@ -157,3 +157,14 @@ def test_option_tables_of_a_real_guc_file() -> None:
     assert resolve_default(params["bytea_output"], t).value == Expr.of('"hex"')
     assert resolve_default(params["client_min_messages"], t).value == Expr.of('"notice"')
     assert resolve_default(params["ssl_min_protocol_version"], t).value == Expr.of('"TLSv1.2"')
+
+
+def test_macro_defined_only_under_a_condition_keeps_the_outside_value() -> None:
+    guc = '#ifndef PG_KRB_SRVTAB\n#define PG_KRB_SRVTAB ""\n#endif\n'
+    t = table((GUC_C_PATHS[1], guc))
+    r = resolve_default(param("krb_server_keyfile", "PG_KRB_SRVTAB", GucType.STRING), t)
+    assert r.value.alternatives == (
+        Alternative("!defined(PG_KRB_SRVTAB)", '""'),
+        Alternative("!((!defined(PG_KRB_SRVTAB)))", "PG_KRB_SRVTAB"),
+    )
+    assert r.unresolved == {"PG_KRB_SRVTAB"}

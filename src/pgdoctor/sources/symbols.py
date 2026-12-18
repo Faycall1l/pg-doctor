@@ -204,14 +204,28 @@ def _expand(
         defs = table.macros[name]
         if not evidence:
             evidence.append(defs[0].provenance)
-        choices.append([(d.condition, _wrap(d.body)) for d in defs])
+        options = [(d.condition, _wrap(d.body)) for d in defs]
+        if any(f"!defined({name})" in (d.condition or "") for d in defs):
+            # A fallback (`#ifndef PG_KRB_SRVTAB`): when the build defines the
+            # name elsewhere (configure, a platform header), it stays as it is.
+            otherwise = " || ".join(f"({d.condition})" for d in defs)
+            options.append((f"!({otherwise})", name))
+        choices.append(options)
     out: list[tuple[str | None, str]] = []
     for combo in itertools.product(*choices):
         substituted = text
+        kept = set(keep)
         for name, (_, body) in zip(names, combo, strict=True):
-            substituted = re.sub(rf"\b{re.escape(name)}\b", body, substituted)
+            if body == name:
+                kept.add(name)
+                unresolved.add(name)
+            else:
+                substituted = re.sub(rf"\b{re.escape(name)}\b", body, substituted)
         condition = _join(*(c for c, _ in combo))
-        for inner, expanded in _expand(substituted, table, keep, evidence, unresolved, depth - 1):
+        inner_keep = frozenset(kept)
+        for inner, expanded in _expand(
+            substituted, table, inner_keep, evidence, unresolved, depth - 1
+        ):
             out.append((_join(condition, inner), expanded))
     return out
 
