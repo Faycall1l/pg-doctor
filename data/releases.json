@@ -7,6 +7,16 @@
       "commit": "a721a1ba9cf6c86cb52f1bf325d5a27b64e870d6"
     },
     {
+      "tag": "REL9_6_11",
+      "version": "9.6.11",
+      "commit": "518d5492911d445b126e9d5c669a83b5cae43e50"
+    },
+    {
+      "tag": "REL9_6_12",
+      "version": "9.6.12",
+      "commit": "9848bd725e3b021bbe53e606ac9c261079ee82ba"
+    },
+    {
       "tag": "REL9_6_24",
       "version": "9.6.24",
       "commit": "a4116b8d5a4f68803452d8f1aa3f74f302049a90"
@@ -15,6 +25,26 @@
       "tag": "REL_10_0",
       "version": "10.0",
       "commit": "5df0e99bea1c3e5fbffa7fbd0982da88ea149bb6"
+    },
+    {
+      "tag": "REL_10_6",
+      "version": "10.6",
+      "commit": "c63d9ebb5940bf3d24a6ecdc300ca9e95e29ddbe"
+    },
+    {
+      "tag": "REL_10_7",
+      "version": "10.7",
+      "commit": "a093e1444955d6ee1d7cfda68932c19d5613d87a"
+    },
+    {
+      "tag": "REL_10_11",
+      "version": "10.11",
+      "commit": "004ae0a9766236d5d1769301089a014c5ef09cae"
+    },
+    {
+      "tag": "REL_10_12",
+      "version": "10.12",
+      "commit": "95d2576d023ec2a8b984472191b4e4be4205516e"
     },
     {
       "tag": "REL_10_23",
@@ -27,6 +57,26 @@
       "commit": "19f20081df059fef87e14c8e953669bd173dd7f1"
     },
     {
+      "tag": "REL_11_1",
+      "version": "11.1",
+      "commit": "d06fe6ce2c79420fd19ac89ace81b66579f08493"
+    },
+    {
+      "tag": "REL_11_2",
+      "version": "11.2",
+      "commit": "6cd404b344f7e27f4d64555bb133f18a758fe851"
+    },
+    {
+      "tag": "REL_11_6",
+      "version": "11.6",
+      "commit": "34f805c8cf1bc4d54075526d3b023d9194ccd2cd"
+    },
+    {
+      "tag": "REL_11_7",
+      "version": "11.7",
+      "commit": "a8423a99122bae8e90a3874a4466c39031657a55"
+    },
+    {
       "tag": "REL_11_22",
       "version": "11.22",
       "commit": "fd851f9e4a13d81cccc4ac5d6059d732c7518111"
@@ -35,6 +85,16 @@
       "tag": "REL_12_0",
       "version": "12.0",
       "commit": "ad1f2885b8c82e0c2d56d7974f012cbecce17a17"
+    },
+    {
+      "tag": "REL_12_19",
+      "version": "12.19",
+      "commit": "01aeb431c12a3388594a445ca97e71cbed410ed2"
+    },
+    {
+      "tag": "REL_12_20",
+      "version": "12.20",
+      "commit": "76265a851b13bbb001a218481c0cb6315c0fdfe6"
     },
     {
       "tag": "REL_12_22",
@@ -47,6 +107,16 @@
       "commit": "29be9983a64c011eac0b9ee29895cce71e15ea77"
     },
     {
+      "tag": "REL_13_15",
+      "version": "13.15",
+      "commit": "8e5faba4b918ba6142339c8f55eaa4eb99776a03"
+    },
+    {
+      "tag": "REL_13_16",
+      "version": "13.16",
+      "commit": "0dc08bbfcc93ac4f04d2a3f4b9d1231a80e2cc0c"
+    },
+    {
       "tag": "REL_13_23",
       "version": "13.23",
       "commit": "89df812eb890814b105d871185935b580478e660"
@@ -55,6 +125,26 @@
       "tag": "REL_14_0",
       "version": "14.0",
       "commit": "86a4dc1e6f29d1992a2afa3fac1a0b0a6e84568c"
+    },
+    {
+      "tag": "REL_14_12",
+      "version": "14.12",
+      "commit": "cf07a47dc0c3b16778291e62d730537b45da51ef"
+    },
+    {
+      "tag": "REL_14_13",
+      "version": "14.13",
+      "commit": "33965476b6ef6a37af2bc9bb1b5b2af17c35dc5e"
+    },
+    {
+      "tag": "REL_14_23",
+      "version": "14.23",
+      "commit": "4e1a23c0ea0be0214c6806baa212886cee8f14a6"
+    },
+    {
+      "tag": "REL_14_24",
+      "version": "14.24",
+      "commit": "6b3806732b7c5df06bdd0ed150e8a07b4ad62315"
     },
     {
       "tag": "REL_14_25",
@@ -67,6 +157,26 @@
       "commit": "2a7ce2e2ce474504a707ec03e128fde66cfb8b48"
     },
     {
+      "tag": "REL_15_7",
+      "version": "15.7",
+      "commit": "4a53584cf2d676e685d899d01cde18c075fbeca7"
+    },
+    {
+      "tag": "REL_15_8",
+      "version": "15.8",
+      "commit": "3cc5e51ab4507b33acc82684b7d79ac43b8a6b5d"
+    },
+    {
+      "tag": "REL_15_18",
+      "version": "15.18",
+      "commit": "005c1971a2926fbb9caf5a1ad634cd17a42bfd3c"
+    },
+    {
+      "tag": "REL_15_19",
+      "version": "15.19",
+      "commit": "2ff1375b5dd8bf09d8cb0e795974528180fd75ca"
+    },
+    {
       "tag": "REL_15_20",
       "version": "15.20",
       "commit": "6a84c5137e820f46f0123276f546eec5b9a56e70"
@@ -75,6 +185,36 @@
       "tag": "REL_16_0",
       "version": "16.0",
       "commit": "c372fbbd8e911f2412b80a8c39d7079366565d67"
+    },
+    {
+      "tag": "REL_16_3",
+      "version": "16.3",
+      "commit": "05ffe9398b758bbb8d30cc76e9bbc638dab2d477"
+    },
+    {
+      "tag": "REL_16_4",
+      "version": "16.4",
+      "commit": "2caa85f4aae689e6f6721d7363b4c66a2a6417d6"
+    },
+    {
+      "tag": "REL_16_11",
+      "version": "16.11",
+      "commit": "d61dd817be70749d14e982a369e97fdda9d5cba6"
+    },
+    {
+      "tag": "REL_16_12",
+      "version": "16.12",
+      "commit": "e15d96551f9760e62888b5082ad050329c1c4cdf"
+    },
+    {
+      "tag": "REL_16_14",
+      "version": "16.14",
+      "commit": "0d1c00c624fa7367d4a895f44381887757289682"
+    },
+    {
+      "tag": "REL_16_15",
+      "version": "16.15",
+      "commit": "7d3e000c5961a544302072058a1184e9a588837b"
     },
     {
       "tag": "REL_16_16",
@@ -87,6 +227,26 @@
       "commit": "d7ec59a63d745ba74fba0e280bbf85dc6d1caa3e"
     },
     {
+      "tag": "REL_17_7",
+      "version": "17.7",
+      "commit": "fbb530a3dff569222bea7098ad4de3d8bde97740"
+    },
+    {
+      "tag": "REL_17_8",
+      "version": "17.8",
+      "commit": "6af885119b52a2a6229959670ba3ae5e36bf9806"
+    },
+    {
+      "tag": "REL_17_10",
+      "version": "17.10",
+      "commit": "25c49f3a4a742ba283f5cc43cc7f1d361552e917"
+    },
+    {
+      "tag": "REL_17_11",
+      "version": "17.11",
+      "commit": "083ac033419f690758508e08c1736089384bbee8"
+    },
+    {
       "tag": "REL_17_12",
       "version": "17.12",
       "commit": "702b3dc86d35bcc08c8e23cffa3c4d9fe9d32c85"
@@ -95,6 +255,26 @@
       "tag": "REL_18_0",
       "version": "18.0",
       "commit": "3d6a828938a5fa0444275d3d2f67b64ec3199eb7"
+    },
+    {
+      "tag": "REL_18_1",
+      "version": "18.1",
+      "commit": "4b324845ba5d24682b9b3708a769f00d160afbd7"
+    },
+    {
+      "tag": "REL_18_2",
+      "version": "18.2",
+      "commit": "5a461dc4dbf72a1ec281394a76eb36d68cbdd935"
+    },
+    {
+      "tag": "REL_18_4",
+      "version": "18.4",
+      "commit": "f5cc81719e6da4cbdb1f797c48b693e91018153a"
+    },
+    {
+      "tag": "REL_18_6",
+      "version": "18.6",
+      "commit": "724edf9bde9d356724ad384a2e196edc3c9f80f7"
     },
     {
       "tag": "REL_18_7",

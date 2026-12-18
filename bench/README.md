@@ -141,3 +141,14 @@ answers among the 129 answered; text RAG 0.550, version-filtered RAG 0.550,
 closed-book 0.336 (Holm-corrected p ≤ 2.7e-10 against each). Details in
 `docs/research/EXPERIMENTS.md`.
 
+
+## Graph version the item sets belong to
+
+v1 and v2 were generated from, and run against, the graph built from the
+21-release manifest (`data/releases.json` as of commit `2540bc4`). The
+manifest later gained 36 minor releases chosen by the release notes (ADR-0008).
+Facts at the releases read before are unchanged, but the generator samples
+from whatever releases are pinned, and some intervals that were uncertain are
+now known. To regenerate the sets or rerun them, build the graph from that
+manifest: `git show 2540bc4:data/releases.json > /tmp/releases.json`, then
+`python -m pgdoctor.build --manifest /tmp/releases.json`.
