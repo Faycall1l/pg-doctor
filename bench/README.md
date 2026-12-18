@@ -79,8 +79,8 @@ Per-kind results, error analysis and the dev tuning history:
 ## Limitations
 
 - Questions are templates (2-3 phrasings per kind). They test grounding,
-  version handling and abstention, not robustness to free-form questions.
-  Real support questions are planned as a separate set.
+  version handling and abstention, not robustness to free-form questions;
+  see v2 below.
 - Grounded scoring checks the cited evidence and values, not the wording of
   the answer: an answer citing `false` but saying "yes" scores as correct.
   This happened (EXPERIMENTS.md, iteration 2); strict accuracy, which also
@@ -89,3 +89,49 @@ Per-kind results, error analysis and the dev tuning history:
   limitation (macro defaults compared as text, ADR-0004), items avoid it
   rather than encode it.
 - Small per-kind counts: per-kind intervals are wide.
+
+# Benchmark v2: free-form questions (held out)
+
+`items.v2.jsonl`: 168 questions, all `test`. Built by
+`python -m pgdoctor.eval freeform --exclude bench/items.v1.jsonl --out bench/items.v2.jsonl`
+(seed 2, graph as above, rewriter `qwen3.5-9b-long`, thinking off).
+
+- **Subjects disjoint from v1.** Items are minted as in v1 but on parameters
+  and SQLSTATEs that no v1 item uses, so nothing tuned on v1 dev, or learned
+  from v1 test error analysis, is about these subjects.
+- **Rewritten questions.** Each minted question is rewritten by the model in
+  one of four registers (terse chat, goal then question, quoting a
+  `postgresql.conf` line, indirect), as LC-QuAD 2.0 paraphrases its
+  verbalised questions (Dubey et al., ISWC 2019). The template is kept in
+  `origin`.
+- **Mechanical checks** (`eval.freeform.problem`): identifiers and version of
+  the template appear verbatim; no gold value absent from the template
+  appears (the rewrite must not give the answer); word-set Jaccard with the
+  template below 0.8; at most 400 characters. A failed rewrite is retried
+  twice with the reason, then dropped. None were dropped.
+- **Distance from the templates.** Median word-set Jaccard 0.38, maximum
+  0.69; 141 of 168 below 0.5. A first pass without the overlap check kept 20
+  templates verbatim and 57 at or above 0.8, and was discarded.
+
+| Kind | n |
+|---|---|
+| `exists` | 60 |
+| `context` | 25 |
+| `default` | 25 |
+| `code_by_condition` | 15 |
+| `condition_by_code` | 15 |
+| `unknown_subject` (abstain) | 15 |
+| `version_not_covered` (abstain) | 10 |
+| `changed_in_gap` (abstain) | 3 |
+
+Limitations of v2:
+
+- No `default_change` items: v1 used every parameter whose default changed
+  once between numeric values. Only 3 `changed_in_gap` items remain.
+- The rewriter is the same model family as the agent under test; a rewrite
+  may suit that model's own phrasing. Not human-written questions.
+- Some rewrites add an unrelated `postgresql.conf` line (for example to a
+  SQLSTATE question). This is kept as realistic noise; it never contains a
+  gold value (checked).
+- Rewrites were read in samples, not all verified by hand.
+
