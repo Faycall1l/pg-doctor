@@ -255,3 +255,50 @@ pgd:PGC_USERSET a skos:Concept ; skos:inScheme pgd:ParameterContexts ; skos:nota
 pgd:severity-E a skos:Concept ; skos:inScheme pgd:Severities ; skos:notation "E" ; skos:prefLabel "error"@en .
 pgd:severity-W a skos:Concept ; skos:inScheme pgd:Severities ; skos:notation "W" ; skos:prefLabel "warning"@en .
 pgd:severity-S a skos:Concept ; skos:inScheme pgd:Severities ; skos:notation "S" ; skos:prefLabel "success"@en .
+
+#################################################################
+# Release notes (ADR-0008)
+#################################################################
+
+pgd:ReleaseNoteEntry a owl:Class ;
+    rdfs:subClassOf prov:Entity ;
+    rdfs:label "release note entry"@en ;
+    rdfs:comment "One change listed in a release's notes (doc/src/sgml/release-<major>.sgml), kept when it names a known configuration parameter."@en .
+
+pgd:noteVersion a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:ReleaseNoteEntry ; rdfs:range xsd:string ;
+    rdfs:label "release"@en ;
+    rdfs:comment "The release the entry belongs to; any minor release, not only those the graph reads."@en .
+
+pgd:noteOrdinal a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:ReleaseNoteEntry ; rdfs:range xsd:integer ;
+    rdfs:label "release ordinal"@en ;
+    rdfs:comment "pgd:versionOrdinal of the entry's release, for range filters."@en .
+
+pgd:releaseDate a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:ReleaseNoteEntry ; rdfs:range xsd:date ;
+    rdfs:label "release date"@en .
+
+pgd:section a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:ReleaseNoteEntry ; rdfs:range xsd:string ;
+    rdfs:label "section"@en ;
+    rdfs:comment "Section titles below the release, joined with ' > '."@en .
+
+pgd:migration a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:ReleaseNoteEntry ; rdfs:range xsd:boolean ;
+    rdfs:label "migration"@en ;
+    rdfs:comment "Listed under 'Migration to Version ...': an incompatibility to act on when upgrading."@en .
+
+pgd:text a owl:DatatypeProperty, owl:FunctionalProperty ;
+    rdfs:domain pgd:ReleaseNoteEntry ; rdfs:range xsd:string ;
+    rdfs:label "text"@en .
+
+pgd:mentions a owl:ObjectProperty ;
+    rdfs:domain pgd:ReleaseNoteEntry ; rdfs:range pgd:ConfigurationParameter ;
+    rdfs:label "mentions"@en ;
+    rdfs:comment "A parameter the entry marks up as one (<varname> or a link to its documentation)."@en .
+
+pgd:citesCommit a owl:ObjectProperty ;
+    rdfs:domain pgd:ReleaseNoteEntry ;
+    rdfs:label "cites commit"@en ;
+    rdfs:comment "A commit the entry links to (https://postgr.es/c/<hash>)."@en .

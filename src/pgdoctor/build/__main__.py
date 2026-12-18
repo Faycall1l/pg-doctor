@@ -35,7 +35,8 @@ def main(argv: list[str] | None = None) -> int:
     result = build_graph(ArtifactCache(args.cache, GitHubRawFetcher()), releases)
     print(
         f"built {len(result.graph)} triples: {len(releases)} releases, "
-        f"{result.parameters} parameters, {result.sqlstates} SQLSTATE codes "
+        f"{result.parameters} parameters, {result.sqlstates} SQLSTATE codes, "
+        f"{result.release_notes} release note entries "
         f"({time.monotonic() - started:.1f}s)"
     )
     if result.unresolved:

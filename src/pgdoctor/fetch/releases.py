@@ -77,3 +77,17 @@ def select_releases(
     for group in by_major.values():
         chosen.extend(group if every_minor else dict.fromkeys([group[0], group[-1]]))
     return chosen
+
+
+def add_releases(
+    pinned: Iterable[Release], available: Iterable[Release], versions: Iterable[PgVersion]
+) -> list[Release]:
+    """`pinned` plus the releases of `versions`, sorted; pinned entries are kept
+    as they are, so the existing releases do not move."""
+    by_version = {r.version: r for r in available}
+    out = {r.version: r for r in pinned}
+    for v in versions:
+        if v not in by_version:
+            raise ValueError(f"no release tag for {v}")
+        out.setdefault(v, by_version[v])
+    return sorted(out.values())

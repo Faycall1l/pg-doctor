@@ -24,17 +24,19 @@ Every finding cites the permalinks of the statements it rests on.
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from enum import Enum
 
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.diagnostics.facts import (
     Fact,
+    Note,
     Status,
     coverage,
     enum_labels,
     old_names,
     parameter_facts,
+    release_notes,
 )
 from pgdoctor.diagnostics.settings import ServerSetting, ServerSnapshot
 from pgdoctor.diagnostics.values import (
@@ -79,6 +81,11 @@ class Finding:
     parameter: str
     detail: str
     sources: tuple[str, ...]
+    # First release observed with the new state, when the finding is a change.
+    changed_in: str | None = None
+    # Release notes of (current, target] naming the parameter; those of
+    # `changed_in` first, then migration notes, then by release.
+    notes: tuple[Note, ...] = ()
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,6 +124,8 @@ def upgrade_report(store: GraphStore, snapshot: ServerSnapshot, target: PgVersio
         )
     if snapshot.file_settings:
         findings += _values(store, snapshot, then, target)
+    notes = release_notes(store, {f.parameter for f in findings}, snapshot.version, target)
+    findings = [replace(f, notes=_ranked(notes.get(f.parameter, []), f)) for f in findings]
     findings.sort(key=lambda f: (f.severity.value, f.kind.value, f.parameter))
     return UpgradeReport(
         current=snapshot.version,
@@ -170,6 +179,11 @@ def _values(
     return found
 
 
+def _ranked(notes: list[Note], finding: Finding) -> tuple[Note, ...]:
+    """Notes of the release where the change happened first, then migration notes."""
+    return tuple(sorted(notes, key=lambda n: (n.version != finding.changed_in, not n.migration)))
+
+
 def _bound(
     facts: dict[str, dict[str, Fact]], constants: Mapping[str, str]
 ) -> dict[str, dict[str, Fact]]:
@@ -210,6 +224,7 @@ def _compare(
                 s.name,
                 f"is {current} at {target}; the old name is still accepted and maps to it",
                 tuple(sorted({*exists.sources, *sources})),
+                changed_in=exists.observed[0],
             )
         )
         return found
@@ -229,6 +244,7 @@ def _compare(
                     else ""
                 ),
                 exists.sources,
+                changed_in=exists.observed[0],
             )
         )
         return found
@@ -292,6 +308,7 @@ def _default(
             f"left at its default, which is {s.boot_val} on this server and {after} at {target}"
             f" (from {then.observed[0]})",
             sources,
+            changed_in=then.observed[0],
         )
     ]
 
@@ -324,6 +341,7 @@ def _context(name: str, now: Fact | None, then: Fact | None, target: PgVersion) 
             name,
             f"context changes from {before} to {after} at {target} (from {then.observed[0]})",
             tuple(sorted({*now.sources, *then.sources})),
+            changed_in=then.observed[0],
         )
     ]
 

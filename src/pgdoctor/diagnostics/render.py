@@ -17,6 +17,14 @@ _HEADINGS = {
 }
 
 
+_NOTES_SHOWN = 3
+_CLIP = 280
+
+
+def _clip(text: str) -> str:
+    return text if len(text) <= _CLIP else text[: _CLIP - 1].rsplit(" ", 1)[0] + " …"
+
+
 def upgrade_markdown(r: UpgradeReport) -> str:
     lines = [
         f"# Upgrade check: PostgreSQL {r.current} → {r.target}",
@@ -39,6 +47,11 @@ def upgrade_markdown(r: UpgradeReport) -> str:
         for f in found:
             lines.append(f"- **{f.parameter}** ({f.kind.value}): {f.detail}")
             lines += [f"  - evidence: {s}" for s in f.sources]
+            for n in f.notes[:_NOTES_SHOWN]:
+                label = f"{n.version}, migration" if n.migration else n.version
+                lines.append(f"  - release note ({label}): {_clip(n.text)} {n.source}")
+            if len(f.notes) > _NOTES_SHOWN:
+                lines.append(f"  - and {len(f.notes) - _NOTES_SHOWN} more release notes")
     if not r.findings:
         lines += ["", "No findings."]
     return "\n".join(lines) + "\n"
@@ -59,6 +72,15 @@ def upgrade_json(r: UpgradeReport) -> str:
                 "parameter": f.parameter,
                 "detail": f.detail,
                 "sources": list(f.sources),
+                "notes": [
+                    {
+                        "version": n.version,
+                        "migration": n.migration,
+                        "text": n.text,
+                        "source": n.source,
+                    }
+                    for n in f.notes
+                ],
             }
             for f in r.findings
         ],

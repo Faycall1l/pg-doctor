@@ -21,11 +21,13 @@ from pgdoctor.kg.vocab import PARAMETER, PGD
 __all__ = [
     "ASPECTS",
     "Fact",
+    "Note",
     "Status",
     "coverage",
     "enum_labels",
     "old_names",
     "parameter_facts",
+    "release_notes",
 ]
 
 # Aspects diagnostics compare with pg_settings (local names in the pgd namespace).
@@ -65,6 +67,16 @@ class Fact:
             value=bind(self.value, constants),
             alternatives=tuple((c, bind(v, constants) or v) for c, v in self.alternatives),
         )
+
+
+@dataclass(frozen=True, slots=True)
+class Note:
+    """A release note entry naming a parameter."""
+
+    version: str
+    migration: bool
+    text: str
+    source: str
 
 
 def coverage(store: GraphStore) -> tuple[PgVersion, PgVersion]:
@@ -174,6 +186,32 @@ def enum_labels(
         labels[name].add(r["label"] or "")
         sources[name].add(r["source"] or "")
     return {n: (frozenset(labels[n]), tuple(sorted(sources[n]))) for n in labels}
+
+
+def release_notes(
+    store: GraphStore, names: Iterable[str], after: PgVersion, upto: PgVersion
+) -> dict[str, list[Note]]:
+    """Entries of releases in (after, upto] naming each parameter, migration
+    entries first, then by release."""
+    subjects = " ".join(f"<{PARAMETER.subject_iri(n)}>" for n in sorted(set(names)))
+    if not subjects:
+        return {}
+    rows = store.select(
+        _PREFIXES
+        + f"""SELECT ?s ?version ?ordinal ?migration ?text ?source WHERE {{
+            VALUES ?s {{ {subjects} }}
+            ?e pgd:mentions ?s ; pgd:noteVersion ?version ; pgd:noteOrdinal ?ordinal ;
+               pgd:migration ?migration ; pgd:text ?text ;
+               prov:wasDerivedFrom/pgd:permalink ?source .
+            FILTER ({after.ordinal} < ?ordinal && ?ordinal <= {upto.ordinal})
+        }}"""
+    )
+    found: dict[str, list[tuple[bool, int, Note]]] = defaultdict(list)
+    for r in rows:
+        migration = (r["migration"] or "").lower() == "true"
+        note = Note(r["version"] or "", migration, r["text"] or "", r["source"] or "")
+        found[_name(r["s"] or "")].append((not migration, int(r["ordinal"] or 0), note))
+    return {n: [note for *_, note in sorted(v, key=lambda t: t[:2])] for n, v in found.items()}
 
 
 def _fact(aspect: str, status: Status, run: list[dict[str, str | None]]) -> Fact:

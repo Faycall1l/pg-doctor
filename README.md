@@ -28,11 +28,11 @@ Prior work: `docs/research/related-work.md`.
 
 ## Status
 
-Graph: 21 releases (9.6.0 to 19.0), 457 parameters, 264 SQLSTATE codes.
+Graph: 57 releases (9.6.0 to 19.0), 457 parameters, 264 SQLSTATE codes,
+594 release note entries linked to the parameters they name.
 Held-out free-form questions (bench v2, run once): strict accuracy 0.921
 [0.871, 0.964] and no wrong answers among those answered, against 0.550 for
-BM25 retrieval over the same sources. Release notes and reference docs are
-not ingested yet. Diagnostics on five stock servers (12 to 18): no disagreement
+BM25 retrieval over the same sources. Reference docs are not ingested yet. Diagnostics on five stock servers (12 to 18): no disagreement
 on existence or context, one on defaults (a packaging patch), and the upgrade
 check from 12.22 to 18.7 matches the real servers' removed parameters and
 default changes exactly. Upgrade trials with changed configurations, judged by

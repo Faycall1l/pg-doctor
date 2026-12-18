@@ -26,7 +26,7 @@ from pgdoctor.kg.vocab import (
 )
 from pgdoctor.sources.guc import Expr
 
-__all__ = ["RdfExportError", "add_histories", "add_releases", "new_graph"]
+__all__ = ["RdfExportError", "add_histories", "add_releases", "add_span", "new_graph"]
 
 
 class RdfExportError(ValueError):
@@ -113,7 +113,7 @@ def _add_statement(
     if run.after is not None:
         link(run.after, PGD.nextDifferent, PGD.nextOrdinal)
     for evidence in {run.first.evidence, run.last.evidence}:
-        g.add((node, PROV.wasDerivedFrom, _add_span(g, evidence)))
+        g.add((node, PROV.wasDerivedFrom, add_span(g, evidence)))
 
 
 def _add_value(g: Graph, node: URIRef, spec: AspectSpec, value: Hashable) -> None:
@@ -146,7 +146,8 @@ def _add_value(g: Graph, node: URIRef, spec: AspectSpec, value: Hashable) -> Non
         raise RdfExportError(f"{spec.aspect}: cannot express {value!r} as {spec.kind.value}")
 
 
-def _add_span(g: Graph, p: Provenance) -> URIRef:
+def add_span(g: Graph, p: Provenance) -> URIRef:
+    """The source span node of `p`, added once."""
     node = span_iri(p)
     g.add((node, RDF.type, PGD.SourceSpan))
     g.add((node, PGD.path, Literal(p.path)))
