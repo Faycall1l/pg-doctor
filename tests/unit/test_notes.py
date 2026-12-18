@@ -2,9 +2,13 @@ from pathlib import Path
 
 from rdflib import Literal, URIRef
 from rdflib.namespace import PROV
+from support import release
 
+from pgdoctor.core.versions import PgVersion
+from pgdoctor.diagnostics.facts import release_notes
 from pgdoctor.kg.notes import COMMIT_URL, add_release_notes
-from pgdoctor.kg.rdf import new_graph
+from pgdoctor.kg.rdf import add_releases, new_graph
+from pgdoctor.kg.store import GraphStore
 from pgdoctor.kg.vocab import PARAMETER, PGD
 from pgdoctor.sources.release_notes import (
     ReleaseNoteEntry,
@@ -43,3 +47,24 @@ def test_entry_node_carries_release_text_links_and_span() -> None:
     assert URIRef(COMMIT_URL + "f5dff45962") in set(g.objects(node, PGD.citesCommit))
     span = g.value(node, PROV.wasDerivedFrom)
     assert str(g.value(span, PGD.permalink)).endswith("release-13.sgml#L25311-L25333")
+
+
+def test_notes_between_two_versions_put_migration_entries_first() -> None:
+    g = new_graph()
+    add_releases(g, [release("REL_13_23")])
+    add_release_notes(g, entries(), {"wal_keep_segments", "wal_keep_size"})
+    store = GraphStore.from_ntriples([g.serialize(format="nt", encoding="utf-8")])
+    found = release_notes(
+        store,
+        ["wal_keep_segments", "wal_keep_size"],
+        PgVersion.parse("12.22"),
+        PgVersion.parse("13.23"),
+    )
+    first = found["wal_keep_segments"][0]
+    assert (first.version, first.migration) == ("13.0", True)
+    assert first.source.endswith("release-13.sgml#L25311-L25333")
+    # Nothing in (13.0, 13.23] names wal_keep_segments; 13.0 is outside (13.0, ...].
+    later = release_notes(
+        store, ["wal_keep_segments"], PgVersion.parse("13.0"), PgVersion.parse("13.23")
+    )
+    assert later == {}
