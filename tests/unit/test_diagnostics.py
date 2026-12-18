@@ -213,7 +213,7 @@ def test_cli_upgrade_json_and_exit_code(tmp_path: Path, capsys: pytest.CaptureFi
     from pgdoctor.diagnostics.__main__ import main
 
     graph = tmp_path / "g.nt"
-    small().serialize(graph, format="nt")
+    small().serialize(graph, format="nt", encoding="utf-8")
     csv = tmp_path / "s.csv"
     csv.write_text(
         "server_version_num,name,setting,unit,boot_val,source,context,vartype,pending_restart\n"
