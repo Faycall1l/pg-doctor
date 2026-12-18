@@ -12,7 +12,7 @@ from collections.abc import Iterator
 from dataclasses import dataclass
 from typing import Any
 
-from rdflib import URIRef
+from rdflib import Literal, URIRef, Variable
 from rdflib.plugins.sparql import prepareQuery
 from rdflib.plugins.sparql.parserutils import CompValue
 
@@ -71,18 +71,92 @@ _ASPECT = URIRef("https://faycall1l.github.io/pg-doctor/ns#aspect")
 
 
 def _warnings(algebra: Any) -> list[str]:
-    """A statement node has exactly one pgd:aspect; two on one node never match."""
+    """Patterns that make a query return nothing:
+
+    - a statement node with two pgd:aspect values (each statement has one);
+    - a FILTER on a variable no pattern binds (the filter fails on every row);
+    - a version string (pgd:version, pgd:noteVersion) compared with a number.
+    """
     aspects: dict[str, set[str]] = {}
+    bound: set[str] = set()
+    versions: set[str] = set()
     for triples in _bgps(algebra):
         for s, p, o in triples:
             if p == _ASPECT and isinstance(o, URIRef):
                 aspects.setdefault(str(s), set()).add(str(o).rsplit("#", 1)[-1])
-    return [
-        f"?{node} is given several aspects ({', '.join(sorted(found))}), but each statement "
+            bound |= {str(t) for t in (s, o) if isinstance(t, Variable)}
+            if isinstance(o, Variable) and any(n in str(p) for n in _VERSION_PREDICATES):
+                versions.add(str(o))
+    bound |= {str(v) for v in _assigned(algebra)}
+    found = [
+        f"?{node} is given several aspects ({', '.join(sorted(kinds))}), but each statement "
         "has exactly one; use a separate statement variable per aspect"
-        for node, found in sorted(aspects.items())
-        if len(found) > 1
+        for node, kinds in sorted(aspects.items())
+        if len(kinds) > 1
     ]
+    for expr in _filters(algebra):
+        used = {str(v) for v in _variables(expr)}
+        for name in sorted(used - bound):
+            found.append(
+                f"FILTER uses ?{name}, which no pattern binds, so the filter fails on every "
+                "row; bind it first (for example pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l)"
+            )
+        if used & versions and _has_number(expr):
+            found.append(
+                "FILTER compares a version string (pgd:version) with a number; compare "
+                "pgd:firstOrdinal / pgd:lastOrdinal / pgd:noteOrdinal with the ordinal instead"
+            )
+    return found
+
+
+_VERSION_PREDICATES = ("#version", "#noteVersion")
+
+
+def _filters(node: Any) -> Iterator[Any]:
+    if isinstance(node, CompValue):
+        if node.name == "Filter":
+            yield node.expr
+        for value in node.values():
+            yield from _filters(value)
+    elif isinstance(node, list | tuple):
+        for value in node:
+            yield from _filters(value)
+
+
+def _assigned(node: Any) -> Iterator[Variable]:
+    """Variables bound by BIND or VALUES."""
+    if isinstance(node, CompValue):
+        if node.name == "Extend" and isinstance(node.get("var"), Variable):
+            yield node.var
+        if node.name == "values" or node.name == "ToMultiSet":
+            for row in node.get("res") or []:
+                yield from (k for k in row if isinstance(k, Variable))
+        for value in node.values():
+            yield from _assigned(value)
+    elif isinstance(node, list | tuple):
+        for value in node:
+            yield from _assigned(value)
+
+
+def _variables(node: Any) -> Iterator[Variable]:
+    if isinstance(node, Variable):
+        yield node
+    elif isinstance(node, CompValue):
+        for value in node.values():
+            yield from _variables(value)
+    elif isinstance(node, list | tuple):
+        for value in node:
+            yield from _variables(value)
+
+
+def _has_number(node: Any) -> bool:
+    if isinstance(node, Literal):
+        return isinstance(node.toPython(), int | float)
+    if isinstance(node, CompValue):
+        return any(_has_number(v) for v in node.values())
+    if isinstance(node, list | tuple):
+        return any(_has_number(v) for v in node)
+    return False
 
 
 def _bgps(node: Any) -> Iterator[list[tuple[Any, Any, Any]]]:

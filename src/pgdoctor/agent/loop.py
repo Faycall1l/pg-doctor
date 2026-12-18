@@ -214,6 +214,18 @@ class Agent:
                     "on the statement the answer rests on.",
                 )
                 continue
+            if _reads_notes(admitted.text) and not _cites_notes(rows) and not attempt.rows:
+                # Note text without its permalink: the answer would rest on a
+                # source it cannot cite.
+                attempt.steps.append(Step(sparql, "unsourced", "note text without its source"))
+                attempt.sparql, attempt.rows = admitted.text, rows
+                _feedback(
+                    messages,
+                    "The rows carry release note text but not the notes' permalinks, so an "
+                    "answer using them cannot cite them. Also select ?noteSource with "
+                    "?e prov:wasDerivedFrom/pgd:permalink ?noteSource on the note entry.",
+                )
+                continue
             if not _scoped(admitted.text) and not attempt.rows:
                 attempt.steps.append(Step(sparql, "unscoped", "no version filter or range"))
                 attempt.sparql, attempt.rows = admitted.text, rows
@@ -287,6 +299,18 @@ class Agent:
 def _sourced(rows: list[dict[str, str | None]]) -> bool:
     """Whether any row holds a source permalink an answer could cite."""
     return any(v and v.startswith(_PERMALINK_PREFIX) for r in rows for v in r.values())
+
+
+_NOTES_FILE = "/doc/src/sgml/release-"
+
+
+def _reads_notes(query: str) -> bool:
+    return "ReleaseNoteEntry" in query or "pgd:mentions" in query
+
+
+def _cites_notes(rows: list[dict[str, str | None]]) -> bool:
+    """Whether any row holds a release notes permalink."""
+    return any(v and _NOTES_FILE in v for r in rows for v in r.values())
 
 
 def _scoped(query: str) -> bool:
