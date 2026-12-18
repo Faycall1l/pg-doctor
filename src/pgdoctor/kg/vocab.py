@@ -92,6 +92,7 @@ PARAMETER = SubjectKind(
         "short_desc": AspectSpec(PGD.shortDescription, ValueKind.TEXT),
         "long_desc": AspectSpec(PGD.longDescription, ValueKind.TEXT),
         "boot_val": AspectSpec(PGD.bootValue, ValueKind.EXPR),
+        "default": AspectSpec(PGD.defaultValue, ValueKind.EXPR),
         "min": AspectSpec(PGD.minValue, ValueKind.EXPR),
         "max": AspectSpec(PGD.maxValue, ValueKind.EXPR),
         "enum_options": AspectSpec(PGD.enumOptions, ValueKind.TEXT),

@@ -60,11 +60,15 @@ def add_histories(
     kind: SubjectKind,
     histories: Mapping[str, EntityHistory],
     releases: Iterable[Release],
+    *,
+    presence: bool = True,
 ) -> None:
     """Add subjects and their statements.
 
     Every release a run refers to must be in `releases`, so a statement never
-    points at a release node without data.
+    points at a release node without data. With `presence` false, only the
+    attribute statements are added: for histories derived from another
+    source's entities, whose presence that source already states.
     """
     by_version = {r.version: r for r in releases}
     for key, history in histories.items():
@@ -72,8 +76,8 @@ def add_histories(
         g.add((subject, RDF.type, kind.cls))
         g.add((subject, DCTERMS.identifier, Literal(key)))
         g.add((subject, RDFS.label, Literal(key)))
-        for presence in history.presence:
-            _add_statement(g, subject, EXISTS, None, presence, by_version)
+        for seen in history.presence if presence else ():
+            _add_statement(g, subject, EXISTS, None, seen, by_version)
         for attribute, runs in history.attributes.items():
             spec, member = kind.spec(attribute)
             for run in runs:

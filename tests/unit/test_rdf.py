@@ -137,3 +137,17 @@ def test_store_checks_query_kind() -> None:
         s.select("ASK { ?s ?p ?o }")
     with pytest.raises(QueryKindError):
         s.ask("SELECT * WHERE { ?s ?p ?o } LIMIT 1")
+
+
+def test_resolved_defaults_add_no_presence_statements() -> None:
+    g = small()
+    exists = set(g.subjects(PGD.aspect, PGD.exists))
+    defaults = set(g.subjects(PGD.aspect, PGD.defaultValue))
+    assert defaults
+    subjects = {g.value(st, PGD.about) for st in defaults}
+    for subject in subjects:
+        assert {st for st in exists if g.value(st, PGD.about) == subject}
+    # standard_conforming_strings is the literal true: no substitution needed.
+    scs = PARAMETER.subject_iri("standard_conforming_strings")
+    values = {g.value(st, PGD.value) for st in defaults if g.value(st, PGD.about) == scs}
+    assert values == {Literal("true")}
