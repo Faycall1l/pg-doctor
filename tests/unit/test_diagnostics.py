@@ -6,6 +6,7 @@ from support import small_store
 from pgdoctor.core.versions import PgVersion
 from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
 from pgdoctor.diagnostics.settings import ServerSnapshot, read_csv
+from pgdoctor.diagnostics.values import CONTEXTS, same_value
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "diagnostics"
 
@@ -82,3 +83,34 @@ def test_build_dependent_defaults_have_no_single_value() -> None:
 def test_unknown_parameters_are_absent() -> None:
     assert facts_at("18.7", "no_such_parameter") == {}
     assert coverage(small_store()) == (PgVersion.parse("9.6.24"), PgVersion.parse("19.0"))
+
+
+# --- value comparison -----------------------------------------------------------
+
+
+@pytest.mark.parametrize(
+    ("graph", "server", "expected"),
+    [
+        ("0.9", "0.9", True),
+        ("0.5", "0.9", False),
+        ("1024", "1024", True),
+        ("64 * 1024", "65536", True),
+        ("-1", "-1", True),
+        ("true", "on", True),
+        ("false", "on", False),
+        ('"pg_catalog.simple"', "pg_catalog.simple", True),
+        ('"%m [%p] "', "%m [%p] ", True),
+        ('""', None, True),  # psql writes NULL and '' alike
+        ("WAL_LEVEL_REPLICA", "replica", None),
+        ("DEFAULT_PGSOCKET_DIR", "/tmp", None),
+        ("1024", "abc", None),
+    ],
+)
+def test_same_value(graph: str, server: str | None, expected: bool | None) -> None:
+    assert same_value(graph, server) is expected
+
+
+def test_contexts_cover_every_guc_context() -> None:
+    assert set(CONTEXTS.values()) == {
+        "internal", "postmaster", "sighup", "superuser-backend", "backend", "superuser", "user",
+    }  # fmt: skip
