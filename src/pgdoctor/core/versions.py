@@ -76,6 +76,16 @@ class PgVersion:
             raise VersionSyntaxError(f"pre-10 tags need three components: {tag!r}")
         return cls((a, b), int(c))
 
+    @classmethod
+    def from_server_version_num(cls, number: int) -> PgVersion:
+        """The version a server reports as `server_version_num` (170002 -> 17.2,
+        90624 -> 9.6.24): two digits per component, the major taking two from 10 on."""
+        if number >= 100000:
+            return cls((number // 10000,), number % 10000)
+        if number >= 90000:
+            return cls((number // 10000, number // 100 % 100), number % 100)
+        raise VersionSyntaxError(f"server_version_num {number} is before 9.0")
+
     @property
     def major_version(self) -> PgVersion:
         """The first release of this major (minor 0)."""

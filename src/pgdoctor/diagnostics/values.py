@@ -1,0 +1,100 @@
+"""Compare graph values (C expressions from the source) with pg_settings text.
+
+The graph stores compiled-in defaults as the C expression written in the
+source (`0.9`, `true`, `"pg_catalog.simple"`, `64 * 1024`, `WAL_LEVEL_REPLICA`);
+the server reports the resolved value as text (`0.9`, `on`, `pg_catalog.simple`,
+`65536`, `replica`). Literals and arithmetic on numbers are compared after
+normalisation; anything naming a C symbol is not comparable here, since its
+value is defined elsewhere (ADR-0004, ADR-0006).
+"""
+
+from __future__ import annotations
+
+import ast
+import operator
+import re
+from collections.abc import Callable
+
+__all__ = ["CONTEXTS", "normalize", "same_value"]
+
+# Graph context concepts (guc.h GucContext) and the names pg_settings uses.
+CONTEXTS = {
+    "PGC_INTERNAL": "internal",
+    "PGC_POSTMASTER": "postmaster",
+    "PGC_SIGHUP": "sighup",
+    "PGC_SU_BACKEND": "superuser-backend",
+    "PGC_BACKEND": "backend",
+    "PGC_SUSET": "superuser",
+    "PGC_USERSET": "user",
+}
+
+_BOOLEANS = {"true": "on", "false": "off", "on": "on", "off": "off"}
+_STRING = re.compile(r'^"((?:[^"\\]|\\.)*)"$')
+_OPERATORS: dict[type[ast.operator], Callable[[float, float], float]] = {
+    ast.Add: operator.add,
+    ast.Sub: operator.sub,
+    ast.Mult: operator.mul,
+    ast.Div: operator.truediv,
+}
+
+
+def normalize(expr: str | None) -> str | float | None:
+    """A comparable form of a graph value or a pg_settings value.
+
+    Returns "on"/"off" for booleans, a float for numbers and number arithmetic,
+    the unescaped text for C string literals, and None for anything else
+    (C symbols, function calls, unparsable text).
+    """
+    if expr is None:
+        return None
+    text = expr.strip()
+    if text.lower() in _BOOLEANS:
+        return _BOOLEANS[text.lower()]
+    string = _STRING.match(text)
+    if string:
+        return re.sub(r"\\(.)", r"\1", string.group(1))
+    return _number(text)
+
+
+def same_value(graph: str | None, server: str | None) -> bool | None:
+    """Whether a graph value and a server value agree; None if not comparable.
+
+    A server value is plain text, so a non-numeric, non-boolean server value is
+    compared with C string literals of the graph only.
+    """
+    g = normalize(graph)
+    if g is None:
+        return None
+    if isinstance(g, float):
+        s = _number(server or "")
+        return None if s is None else abs(g - s) <= 1e-9 * max(1.0, abs(g))
+    if g in ("on", "off") and graph is not None and graph.strip().lower() in _BOOLEANS:
+        return _BOOLEANS.get((server or "").strip().lower()) == g
+    # psql writes SQL NULL and the empty string alike in CSV.
+    return g == (server or "")
+
+
+def _number(text: str) -> float | None:
+    try:
+        tree = ast.parse(text.rstrip("LlUuFf") if _plain_number(text) else text, mode="eval")
+    except SyntaxError:
+        return None
+    return _evaluate(tree.body)
+
+
+def _plain_number(text: str) -> bool:
+    return re.fullmatch(r"-?\d+(\.\d+)?[LlUuFf]*", text) is not None
+
+
+def _evaluate(node: ast.expr) -> float | None:
+    if isinstance(node, ast.Constant) and isinstance(node.value, int | float):
+        return float(node.value)
+    if isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        inner = _evaluate(node.operand)
+        return None if inner is None else -inner
+    if isinstance(node, ast.BinOp) and type(node.op) in _OPERATORS:
+        left, right = _evaluate(node.left), _evaluate(node.right)
+        if left is None or right is None or (isinstance(node.op, ast.Div) and right == 0):
+            return None
+        return _OPERATORS[type(node.op)](left, right)
+    return None

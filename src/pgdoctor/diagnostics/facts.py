@@ -1,0 +1,125 @@
+"""Graph facts about parameters at one version, looked up by SPARQL.
+
+A fact is `known` when the version lies inside an observed run, and `uncertain`
+when it lies strictly between two runs with different values (ADR-0004): the
+value changed at a release the graph did not read. Facts of parameters the
+graph has no statements for are absent from the result.
+"""
+
+from __future__ import annotations
+
+from collections import defaultdict
+from collections.abc import Iterable
+from dataclasses import dataclass, replace
+from enum import Enum
+
+from pgdoctor.core.versions import PgVersion
+from pgdoctor.kg.store import GraphStore
+from pgdoctor.kg.vocab import PARAMETER, PGD
+
+__all__ = ["ASPECTS", "Fact", "Status", "coverage", "parameter_facts"]
+
+# Aspects diagnostics compare with pg_settings (local names in the pgd namespace).
+ASPECTS = ("exists", "bootValue", "context")
+
+_PREFIXES = """PREFIX pgd: <https://faycall1l.github.io/pg-doctor/ns#>
+PREFIX prov: <http://www.w3.org/ns/prov#>
+"""
+
+
+class Status(Enum):
+    KNOWN = "known"
+    UNCERTAIN = "uncertain"
+
+
+@dataclass(frozen=True, slots=True)
+class Fact:
+    """One aspect of one parameter at one version.
+
+    `value` is None when the graph holds several values for the run (defaults
+    that depend on build options). For an uncertain fact, `value` is the last
+    observed value before the version and `after` the first one after it.
+    """
+
+    aspect: str
+    status: Status
+    value: str | None
+    sources: tuple[str, ...]
+    observed: tuple[str, str]  # first and last observed release of the run
+    after: str | None = None
+
+
+def coverage(store: GraphStore) -> tuple[PgVersion, PgVersion]:
+    """First and last release the graph was built from."""
+    rows = store.select(_PREFIXES + "SELECT ?v WHERE { ?r a pgd:Release ; pgd:version ?v }")
+    versions = sorted(PgVersion.parse(r["v"] or "") for r in rows)
+    if not versions:
+        raise ValueError("the graph has no releases")
+    return versions[0], versions[-1]
+
+
+def parameter_facts(
+    store: GraphStore, names: Iterable[str], version: PgVersion
+) -> dict[str, dict[str, Fact]]:
+    """Facts by parameter name and aspect at `version`."""
+    subjects = " ".join(f"<{PARAMETER.subject_iri(n)}>" for n in sorted(set(names)))
+    if not subjects:
+        return {}
+    aspects = " ".join(f"pgd:{a}" for a in ASPECTS)
+    v = version.ordinal
+    rows = store.select(
+        _PREFIXES
+        + f"""SELECT ?s ?a ?value ?f ?l ?po ?no ?from ?to ?source WHERE {{
+            VALUES ?s {{ {subjects} }}
+            VALUES ?a {{ {aspects} }}
+            ?st pgd:about ?s ; pgd:aspect ?a ; pgd:firstOrdinal ?f ; pgd:lastOrdinal ?l ;
+                pgd:firstObserved/pgd:version ?from ; pgd:lastObserved/pgd:version ?to ;
+                prov:wasDerivedFrom/pgd:permalink ?source .
+            OPTIONAL {{ ?st pgd:value ?value }}
+            OPTIONAL {{ ?st pgd:previousOrdinal ?po }}
+            OPTIONAL {{ ?st pgd:nextOrdinal ?no }}
+            FILTER ((?f <= {v} && {v} <= ?l) || (?l < {v} && {v} < ?no) || (?po < {v} && {v} < ?f))
+        }}"""
+    )
+    # Group rows by statement run: (subject, aspect, first ordinal).
+    runs: dict[tuple[str, str, int], list[dict[str, str | None]]] = defaultdict(list)
+    for r in rows:
+        runs[(r["s"] or "", _local(r["a"]), int(r["f"] or 0))].append(r)
+    facts: dict[str, dict[str, Fact]] = defaultdict(dict)
+    by_key: dict[tuple[str, str], list[list[dict[str, str | None]]]] = defaultdict(list)
+    for (s, a, _), run in sorted(runs.items()):
+        by_key[(s, a)].append(run)
+    for (s, a), found in by_key.items():
+        name = _name(s)
+        inside = [run for run in found if int(run[0]["f"] or 0) <= v <= int(run[0]["l"] or 0)]
+        if inside:
+            facts[name][a] = _fact(a, Status.KNOWN, inside[0])
+            continue
+        before = [run for run in found if int(run[0]["l"] or 0) < v]
+        after = [run for run in found if int(run[0]["f"] or 0) > v]
+        if before and after:
+            facts[name][a] = replace(_fact(a, Status.UNCERTAIN, before[-1]), after=_value(after[0]))
+    return dict(facts)
+
+
+def _fact(aspect: str, status: Status, run: list[dict[str, str | None]]) -> Fact:
+    sources = tuple(sorted({r["source"] or "" for r in run}))
+    first = run[0]
+    return Fact(aspect, status, _value(run), sources, (first["from"] or "", first["to"] or ""))
+
+
+def _value(run: list[dict[str, str | None]]) -> str | None:
+    values = {_local(r["value"]) for r in run if r["value"] is not None}
+    return values.pop() if len(values) == 1 else None
+
+
+def _local(term: str | None) -> str:
+    """Local name of a pgd IRI (PGC_POSTMASTER, bootValue); literals unchanged."""
+    if term is None:
+        return ""
+    return term.removeprefix(str(PGD))
+
+
+def _name(subject: str) -> str:
+    prefix = str(PARAMETER.subject_iri(""))
+    return subject.removeprefix(prefix)

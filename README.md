@@ -4,12 +4,9 @@ Answers PostgreSQL support questions for a specific server version. Each
 answer comes with the SPARQL query that produced it and the source lines it
 rests on, or a stated reason for not answering.
 
-Example target output:
-
-    wal_keep_segments was removed in 13. On your server (15.4) use wal_keep_size
-    (current value: 0, read from pg_settings).
-      evidence: postgresql.conf.sample @ REL_12_22 line 289 (present)
-                postgresql.conf.sample @ REL_13_0 line 292 (wal_keep_size; wal_keep_segments absent)
+It also checks a server before an upgrade: from one read-only query on
+`pg_settings`, it lists the settings that stop existing, change default or
+change context at the target version, each with the source lines it rests on.
 
 ## Approach
 
@@ -19,16 +16,22 @@ Example target output:
 2. Diff the per-tag snapshots to get the versions in which each fact holds.
 3. Store the result as RDF under a small OWL ontology, validated with SHACL.
 4. An LLM translates a question into SPARQL over that graph, runs it, repairs
-   it on errors, and can also run read-only SQL against the user's server.
-5. Evaluate on a question set with gold queries, version-dependent traps and
-   unanswerable items.
+   it on errors, and answers from the rows with citations or abstains.
+5. Diagnostics compare a server's `pg_settings` with the graph at its version
+   and at an upgrade target (ADR-0006); no LLM is involved.
+6. Evaluate on question sets with version traps and unanswerable items, against
+   text-retrieval and closed-book baselines (`bench/README.md`).
 
 Design and references: `docs/ARCHITECTURE.md`, `docs/METHODS.md`, `docs/adr/`.
 Prior work: `docs/research/related-work.md`.
 
 ## Status
 
-Under construction. `CHANGELOG.md` lists what works; nothing else is implied.
+Graph: 21 releases (9.6.0 to 19.0), 457 parameters, 264 SQLSTATE codes.
+Held-out free-form questions (bench v2, run once): strict accuracy 0.921
+[0.871, 0.964] and no wrong answers among those answered, against 0.550 for
+BM25 retrieval over the same sources. Release notes and reference docs are
+not ingested yet. `CHANGELOG.md` lists what works; nothing else is implied.
 
 ## Development
 
@@ -42,6 +45,11 @@ uv run python -m pgdoctor.build      # -> data/build/pgdoctor.nt, SHACL-validate
 # Ask a question (any OpenAI-compatible endpoint; see .env.example)
 set -a && source .env && set +a
 uv run python -m pgdoctor.agent "Does max_connections need a restart?" --version 15.4
+
+# Upgrade check from a psql export (nothing to install on the server)
+psql -XAt -c "COPY ($(uv run python -m pgdoctor.diagnostics sql)) TO STDOUT WITH CSV HEADER" > settings.csv
+uv run python -m pgdoctor.diagnostics upgrade --csv settings.csv --target 18.0
+# or connect directly (read-only session): uv sync --extra live; --dsn postgresql://...
 ```
 
 Working agreement: `AGENTS.md`.
