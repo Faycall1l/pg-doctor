@@ -122,10 +122,15 @@ def trial(store: GraphStore, scenario: Path, old: str, new: str, out: Path) -> O
     if not ok:
         raise RuntimeError(f"{scenario.name}: the {old} server does not start:\n{log[-2000:]}")
     export = out / "exports" / f"{scenario.stem}-{old}.csv"
-    psql = ("psql", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "--csv", "-c")
-    export.write_text(docker("exec", "pgd-trial-old", *psql, SNAPSHOT_SQL))
+    # COPY rather than psql --csv, which only exists from 12.
+    psql = ("psql", "-XAt", "-U", "postgres", "-v", "ON_ERROR_STOP=1", "-c")
+
+    def copy(sql: str) -> str:
+        return docker("exec", "pgd-trial-old", *psql, f"COPY ({sql}) TO STDOUT WITH CSV HEADER")
+
+    export.write_text(copy(SNAPSHOT_SQL))
     files = out / "exports" / f"{scenario.stem}-{old}.files.csv"
-    files.write_text(docker("exec", "pgd-trial-old", *psql, FILE_SETTINGS_SQL))
+    files.write_text(copy(FILE_SETTINGS_SQL))
     docker("rm", "-f", "pgd-trial-old")
 
     snapshot = replace(read_csv(export), file_settings=read_file_settings_csv(files))
@@ -174,14 +179,15 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--scenarios", type=Path, help="default: OUT/scenarios")
     args = parser.parse_args(argv)
 
-    out: Path = args.out
+    out: Path = args.out.resolve()  # docker mounts need absolute paths
     for sub in ("work", "exports", "logs"):
         (out / sub).mkdir(parents=True, exist_ok=True)
     (out / "work" / "include.sh").write_text(INIT_SCRIPT)
     store = GraphStore.from_ntriples([GRAPH])
 
     outcomes = []
-    for scenario in sorted((args.scenarios or out / "scenarios").glob("*.conf")):
+    scenarios = (args.scenarios or out / "scenarios").resolve()
+    for scenario in sorted(scenarios.glob("*.conf")):
         o = trial(store, scenario, args.old, args.new, out)
         outcomes.append(o)
         print(
