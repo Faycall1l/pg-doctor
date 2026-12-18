@@ -13,9 +13,9 @@ from __future__ import annotations
 import ast
 import operator
 import re
-from collections.abc import Callable
+from collections.abc import Callable, Mapping, Sequence
 
-__all__ = ["CONTEXTS", "normalize", "same_value"]
+__all__ = ["CONTEXTS", "bind", "matches_build", "matching_condition", "normalize", "same_value"]
 
 # Graph context concepts (guc.h GucContext) and the names pg_settings uses.
 CONTEXTS = {
@@ -75,6 +75,31 @@ def same_value(graph: str | None, server: str | None) -> bool | None:
         return _BOOLEANS.get((server or "").strip().lower()) == g
     # psql writes SQL NULL and the empty string alike in CSV.
     return g == (server or "")
+
+
+def bind(text: str | None, constants: Mapping[str, str]) -> str | None:
+    """`text` with build constants replaced by the server's values."""
+    if text is None or not constants:
+        return text
+    pattern = r"\b(" + "|".join(map(re.escape, constants)) + r")\b"
+    return re.sub(pattern, lambda m: constants[m[1]], text)
+
+
+def matching_condition(alternatives: Sequence[tuple[str, str]], server: str | None) -> str | None:
+    """The build condition whose value the server reports, if exactly one has it."""
+    found = {c for c, v in alternatives if same_value(v, server) is True}
+    return found.pop() if len(found) == 1 else None
+
+
+def matches_build(alternatives: Sequence[tuple[str, str]], server: str | None) -> bool | None:
+    """Whether some build's value is the server's: None if any is not comparable
+    and none matches."""
+    results = [same_value(v, server) for _, v in alternatives]
+    if True in results:
+        return True
+    if not results or None in results:
+        return None
+    return False
 
 
 def _number(text: str) -> float | None:

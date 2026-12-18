@@ -16,7 +16,14 @@ from pathlib import Path
 
 from pgdoctor.core.versions import PgVersion
 
-__all__ = ["COLUMNS", "SNAPSHOT_SQL", "ServerSetting", "ServerSnapshot", "read_csv"]
+__all__ = [
+    "BUILD_CONSTANTS",
+    "COLUMNS",
+    "SNAPSHOT_SQL",
+    "ServerSetting",
+    "ServerSnapshot",
+    "read_csv",
+]
 
 COLUMNS = (
     "server_version_num",
@@ -62,10 +69,24 @@ class ServerSetting:
         return "." in self.name
 
 
+# Compile-time constants of the source that read-only parameters report
+# (guc_tables.c: block_size is BLCKSZ, wal_block_size is XLOG_BLCKSZ).
+BUILD_CONSTANTS = {"BLCKSZ": "block_size", "XLOG_BLCKSZ": "wal_block_size"}
+
+
 @dataclass(frozen=True, slots=True)
 class ServerSnapshot:
     version: PgVersion
     settings: tuple[ServerSetting, ...]
+
+    def build_constants(self) -> dict[str, str]:
+        """Values of BUILD_CONSTANTS for this server's build."""
+        by_name = {s.name: s.setting for s in self.settings}
+        return {
+            constant: value
+            for constant, name in BUILD_CONSTANTS.items()
+            if (value := by_name.get(name)) is not None
+        }
 
     @classmethod
     def from_rows(cls, rows: Iterable[Mapping[str, object]]) -> ServerSnapshot:

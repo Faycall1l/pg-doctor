@@ -8,7 +8,13 @@ from pgdoctor.diagnostics.agreement import agreement
 from pgdoctor.diagnostics.facts import Fact, Status, coverage, parameter_facts
 from pgdoctor.diagnostics.settings import ServerSnapshot, read_csv
 from pgdoctor.diagnostics.upgrade import Kind, Severity, UpgradeReport, upgrade_report
-from pgdoctor.diagnostics.values import CONTEXTS, same_value
+from pgdoctor.diagnostics.values import (
+    CONTEXTS,
+    bind,
+    matches_build,
+    matching_condition,
+    same_value,
+)
 
 FIXTURES = Path(__file__).parents[1] / "fixtures" / "diagnostics"
 
@@ -59,7 +65,7 @@ def test_known_facts_carry_values_and_sources() -> None:
     f = facts_at("9.6.24", "wal_keep_segments")["wal_keep_segments"]
     assert {a: (x.status, x.value) for a, x in f.items()} == {
         "exists": (Status.KNOWN, "true"),
-        "bootValue": (Status.KNOWN, "0"),
+        "defaultValue": (Status.KNOWN, "0"),
         "context": (Status.KNOWN, "PGC_SIGHUP"),
     }
     assert all(
@@ -77,9 +83,14 @@ def test_facts_between_runs_are_uncertain() -> None:
 def test_build_dependent_defaults_have_no_single_value() -> None:
     # At 9.6.24 the default depends on the platform (#ifdef alternatives).
     f = facts_at("9.6.24", "update_process_title")["update_process_title"]
-    assert f["bootValue"].value is None
+    assert f["defaultValue"].value is None
+    assert f["defaultValue"].alternatives == (
+        ("!defined(WIN32)", "true"),
+        ("defined(WIN32)", "false"),
+    )
+    # The small graph has no headers: the 18.7 macro stays unresolved.
     later = facts_at("18.7", "update_process_title")["update_process_title"]
-    assert later["bootValue"].value == "DEFAULT_UPDATE_PROCESS_TITLE"
+    assert later["defaultValue"].value == "DEFAULT_UPDATE_PROCESS_TITLE"
 
 
 def test_unknown_parameters_are_absent() -> None:
@@ -160,9 +171,17 @@ def test_changes_at_unread_releases_are_uncertain() -> None:
 
 
 def test_symbolic_default_changes_are_not_claimed_as_changes() -> None:
-    # update_process_title: platform-dependent at 9.6.24 (no single value),
-    # a macro at 18.7; nothing comparable, so no finding.
-    assert report_for(setting("update_process_title")).findings == ()
+    # update_process_title: platform-dependent at 9.6.24, an unresolved macro
+    # at 18.7 in the small graph: reported for information, not as a change.
+    (f,) = report_for(setting("update_process_title", boot_val="on")).findings
+    assert (f.kind, f.severity) == (Kind.SYMBOLIC_DEFAULT, Severity.INFO)
+
+
+def test_a_default_the_source_does_not_give_is_a_patched_build() -> None:
+    # At 9.6.24 the default is true, or false on WIN32; "x" is neither, so
+    # the build itself was changed.
+    (f,) = report_for(setting("update_process_title", boot_val="x")).findings
+    assert (f.kind, f.severity) == (Kind.PATCHED_DEFAULT, Severity.INFO)
 
 
 def test_custom_and_unknown_settings_are_counted_not_checked() -> None:
@@ -195,8 +214,8 @@ def test_agreement_counts_and_lists_disagreements() -> None:
     assert a.rate("exists") == 1.0
     found = {(d.parameter, d.aspect) for d in a.disagreements}
     # trace_locks defaults to false in the source; this server row claims on.
-    assert ("trace_locks", "bootValue") in found
-    assert ("wal_keep_size", "bootValue") not in found
+    assert ("trace_locks", "default") in found
+    assert ("wal_keep_size", "default") not in found
     assert all(d.sources for d in a.disagreements)
 
 
@@ -229,3 +248,29 @@ def test_cli_upgrade_json_and_exit_code(tmp_path: Path, capsys: pytest.CaptureFi
     data = json.loads(capsys.readouterr().out)
     assert [(f["kind"], f["severity"]) for f in data["findings"]] == [("removed", "blocking")]
     assert main(["upgrade", "--csv", str(csv), "--graph", str(graph), "--target", "25.0"]) == 2
+
+
+BUILDS = (("!(defined(USE_PREFETCH))", "0"), ("defined(USE_PREFETCH)", "1"))
+
+
+def test_the_servers_value_picks_its_build() -> None:
+    assert matching_condition(BUILDS, "1") == "defined(USE_PREFETCH)"
+    assert matching_condition(BUILDS, "7") is None
+    assert matching_condition((("a", "1"), ("b", "1")), "1") is None  # ambiguous
+
+
+def test_a_server_matches_some_build_or_none() -> None:
+    assert matches_build(BUILDS, "0") is True
+    assert matches_build(BUILDS, "16") is False
+    assert matches_build((("a", "DEFAULT_X"), ("b", "1")), "16") is None
+
+
+def test_build_constants_come_from_the_server() -> None:
+    snap = ServerSnapshot.from_rows(
+        [setting("wal_block_size", setting="8192"), setting("block_size", setting="8192")]
+    )
+    constants = snap.build_constants()
+    assert constants == {"BLCKSZ": "8192", "XLOG_BLCKSZ": "8192"}
+    assert bind("((1024 * 1024) / XLOG_BLCKSZ)", constants) == "((1024 * 1024) / 8192)"
+    assert same_value(bind("((1024 * 1024) / XLOG_BLCKSZ)", constants), "128") is True
+    assert bind("BLCKSZ_EXTRA", constants) == "BLCKSZ_EXTRA"
