@@ -28,6 +28,11 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument(
         "--corpus", type=Path, help="also write the text corpus for retrieval baselines"
     )
+    parser.add_argument(
+        "--corpus-include-symbols",
+        action="store_true",
+        help="add symbol-definition chunks (the files the resolved-default aspect reads)",
+    )
     args = parser.parse_args(argv)
 
     started = time.monotonic()
@@ -53,7 +58,15 @@ def main(argv: list[str] | None = None) -> int:
     print(f"wrote {args.out}")
     if args.corpus is not None:
         cache = ArtifactCache(args.cache, GitHubRawFetcher())
-        n = save_corpus(args.corpus, build_corpus(cache, releases, release_notes(cache, releases)))
+        n = save_corpus(
+            args.corpus,
+            build_corpus(
+                cache,
+                releases,
+                release_notes(cache, releases),
+                include_symbols=args.corpus_include_symbols,
+            ),
+        )
         print(f"wrote {n} chunks to {args.corpus}")
     return 0
 

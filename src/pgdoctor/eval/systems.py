@@ -12,6 +12,7 @@ options as the agent, so differences come from what the model is given.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Sequence
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -35,6 +36,14 @@ __all__ = [
 
 # Chunks given to the RAG baselines; heuristic H8.
 RAG_TOP_K = 8
+
+# Macro and enum symbols a GUC entry can name as its default. The two-hop
+# baseline follows these to their definition chunks.
+_SYMBOL = re.compile(r"\b[A-Z][A-Z0-9_]{3,}\b")
+_DEFINED = re.compile(r":\s*(?:symbol|enum)\s+([A-Za-z_]\w*)")
+
+# Extra definition chunks the two-hop baseline may add to the first retrieval.
+TWO_HOP_EXTRA = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -131,12 +140,19 @@ class TextRag:
     release they describe and kept when it is at or below the asked version.
     """
 
-    def __init__(self, model: ChatModel, chunks: Sequence[Chunk], versioned: bool) -> None:
+    def __init__(
+        self, model: ChatModel, chunks: Sequence[Chunk], versioned: bool, two_hop: bool = False
+    ) -> None:
         self._model = model
         self._chunks = list(chunks)
         self._index = Bm25([c.text for c in self._chunks])
         self._versioned = versioned
-        self.name = "rag-versioned" if versioned else "rag"
+        self._two_hop = two_hop
+        self.name = "rag-2hop" if two_hop else ("rag-versioned" if versioned else "rag")
+        # Symbols with a definition chunk in this corpus precede their values;
+        # following only these keeps the second pass from diluting itself with
+        # every constant that happens to appear in a retrieved entry.
+        self._defined = {m for c in self._chunks for m in _DEFINED.findall(c.text)}
         self._releases = sorted({c.version for c in self._chunks if not _is_note(c)})
 
     def ask(self, question: str, version: PgVersion) -> Result:
@@ -151,6 +167,8 @@ class TextRag:
                 if c.version == older[-1] or (_is_note(c) and c.version <= version)
             ]
         hits = self._index.top(f"{question} PostgreSQL {version}", RAG_TOP_K, among)
+        if hits and self._two_hop:
+            hits = [*hits, *self._follow_symbols(hits, version)]
         if not hits:
             return Result(False, "nothing retrieved", "no_result")
         excerpts = "\n\n".join(f"[{n}] {self._chunks[i].text}" for n, i in enumerate(hits, 1))
@@ -165,6 +183,29 @@ class TextRag:
         ]
         sources = tuple(dict.fromkeys(self._chunks[hits[c - 1]].permalink for c in cited))
         return Result(True, reply["answer"], None, sources)
+
+    def _follow_symbols(self, hits: list[int], version: PgVersion) -> list[int]:
+        """Definition chunks for the symbols the first retrieval named.
+
+        A second BM25 pass over the symbols in the retrieved excerpts that
+        have a definition chunk (``DEFAULT_FOO``, ``WAL_LEVEL_REPLICA``),
+        keeping chunks not already retrieved, at most `TWO_HOP_EXTRA`.
+        Context constants (``PGC_*``) have no definition chunk and are
+        skipped by the same filter.
+        """
+        symbols = {
+            t
+            for i in hits
+            for t in _SYMBOL.findall(self._chunks[i].text)
+            if t in self._defined
+        }
+        if not symbols:
+            return []
+        seen = set(hits)
+        query = f"{' '.join(sorted(symbols))} PostgreSQL {version}"
+        return [
+            i for i in self._index.top(query, RAG_TOP_K, None) if i not in seen
+        ][:TWO_HOP_EXTRA]
 
 
 def _is_note(chunk: Chunk) -> bool:

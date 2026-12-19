@@ -66,6 +66,31 @@ def test_versioned_rag_only_sees_the_nearest_release() -> None:
     assert below.reason == "no_release"
 
 
+def test_two_hop_rag_follows_a_symbol_to_its_definition() -> None:
+    chunks = [
+        Chunk(
+            v("17.0"),
+            "REL_17_0",
+            REPO + "param",
+            "PostgreSQL 17.0: parameter foo_param\n\t{\"foo_param\", PGC_USERSET, 0, DEFAULT_FOO},",
+        ),
+        Chunk(
+            v("17.0"),
+            "REL_17_0",
+            REPO + "symbol",
+            "PostgreSQL 17.0: symbol DEFAULT_FOO\n#define DEFAULT_FOO 42",
+        ),
+        Chunk(v("17.0"), "REL_17_0", REPO + "other", "PostgreSQL 17.0: parameter other_param"),
+    ]
+    model = Scripted({"answer": "42", "citations": [2]})
+    result = TextRag(model, chunks, versioned=False, two_hop=True).ask(
+        "What is the default of foo_param?", v("17.0")
+    )
+    assert result.answered
+    assert "#define DEFAULT_FOO 42" in model.calls[0][1].content
+    assert result.sources == (REPO + "symbol",)
+
+
 def test_closed_book() -> None:
     assert ClosedBook(Scripted({"answer": "No."})).ask("q", v("15.4")).answered
     abstained = ClosedBook(Scripted({"abstain": "not_sure"})).ask("q", v("15.4"))

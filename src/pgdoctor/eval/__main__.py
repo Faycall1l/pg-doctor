@@ -93,7 +93,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", type=Path, required=True)
     r.add_argument(
         "--system",
-        choices=["pg-doctor", "closed-book", "rag", "rag-versioned"],
+        choices=["pg-doctor", "closed-book", "rag", "rag-versioned", "rag-2hop"],
         default="pg-doctor",
     )
     r.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
@@ -187,6 +187,8 @@ def _system(name: str, model: ChatModel, graph: Path, corpus: Path) -> System:
         return AgentSystem(Agent(GraphStore.from_ntriples([graph]), model))
     if name == "closed-book":
         return ClosedBook(model)
+    if name == "rag-2hop":
+        return TextRag(model, load_chunks(corpus), versioned=False, two_hop=True)
     return TextRag(model, load_chunks(corpus), versioned=name == "rag-versioned")
 
 
