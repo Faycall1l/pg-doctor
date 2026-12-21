@@ -97,6 +97,7 @@ class Agent:
         model: ChatModel,
         max_repairs: int = MAX_REPAIRS,
         grounded: bool = True,
+        glossary: bool = True,
     ) -> None:
         self._store = store
         self._model = model
@@ -105,6 +106,9 @@ class Agent:
         # the deterministic pre-checks below. Paired with max_repairs=0 it spends
         # exactly one draft, executed once through the same guard and answer step.
         self._grounded = grounded
+        # glossary=False drops the aspect descriptions and value definitions from
+        # the answer prompt (ablation); the rows and citation rule stay.
+        self._glossary = glossary
         self._coverage: Coverage = coverage(store)
         self._lexicon = Lexicon(store)
         self._system = prompts.QUERY_SYSTEM.format(schema=schema_summary(store))
@@ -261,8 +265,11 @@ class Agent:
         numbered = "\n".join(
             f"{i}. {json.dumps(r, ensure_ascii=False)}" for i, r in enumerate(attempt.rows, 1)
         )
-        terms = aspect_notes(self._store, attempt.sparql) + definitions(
-            self._store, (v for r in attempt.rows for v in r.values() if v)
+        terms = (
+            aspect_notes(self._store, attempt.sparql)
+            + definitions(self._store, (v for r in attempt.rows for v in r.values() if v))
+            if self._glossary
+            else []
         )
         glossary = "".join(f"\n- {notation}: {text}" for notation, text in terms) or " none"
         user = prompts.ANSWER_USER.format(

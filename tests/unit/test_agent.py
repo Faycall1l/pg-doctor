@@ -293,6 +293,15 @@ def test_ungrounded_agent_skips_prechecks_binding_and_repair() -> None:
     assert "matched from" not in model.calls[0][1].content
 
 
+def test_glossary_off_sends_empty_glossary_to_the_answer_step() -> None:
+    model = Scripted({"sparql": exists_query("18.7")}, {"answer": "Yes.", "citations": [1]})
+    result = Agent(store(), model, glossary=False).ask(
+        "Is wal_keep_segments available?", v("18.7")
+    )
+    assert isinstance(result, Answer)
+    assert "Glossary: none" in model.calls[1][1].content
+
+
 def test_uncovered_version_abstains_without_calling_the_model() -> None:
     model = Scripted()
     result = Agent(store(), model).ask("Is wal_keep_segments available?", v("8.4.0"))

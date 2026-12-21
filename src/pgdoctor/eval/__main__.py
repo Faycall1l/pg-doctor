@@ -94,7 +94,17 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", type=Path, required=True)
     r.add_argument(
         "--system",
-        choices=["pg-doctor", "oneshot", "closed-book", "rag", "rag-versioned", "rag-2hop"],
+        choices=[
+            "pg-doctor",
+            "oneshot",
+            "abl-norepair",
+            "abl-noground",
+            "abl-noglossary",
+            "closed-book",
+            "rag",
+            "rag-versioned",
+            "rag-2hop",
+        ],
         default="pg-doctor",
     )
     r.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
@@ -193,6 +203,14 @@ def _system(name: str, model: ChatModel, graph: Path, corpus: Path) -> System:
             Agent(GraphStore.from_ntriples([graph]), model, max_repairs=0, grounded=False),
             name="oneshot",
         )
+    if name in ("abl-norepair", "abl-noground", "abl-noglossary"):
+        store = GraphStore.from_ntriples([graph])
+        agent = {
+            "abl-norepair": Agent(store, model, max_repairs=0),
+            "abl-noground": Agent(store, model, grounded=False),
+            "abl-noglossary": Agent(store, model, glossary=False),
+        }[name]
+        return AgentSystem(agent, name=name)
     if name == "rag-2hop":
         return TextRag(model, load_chunks(corpus), versioned=False, two_hop=True)
     return TextRag(model, load_chunks(corpus), versioned=name == "rag-versioned")
