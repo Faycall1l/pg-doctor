@@ -281,6 +281,18 @@ def test_schema_summary_documents_aspects_and_contexts() -> None:
 # --- loop -------------------------------------------------------------------
 
 
+def test_ungrounded_agent_skips_prechecks_binding_and_repair() -> None:
+    # bonjour_delay would trip the unknown-subject gate on the grounded agent;
+    # the one-shot draft is executed once and answered from its rows.
+    model = Scripted({"sparql": exists_query("18.7")}, {"answer": "Yes.", "citations": [1]})
+    result = Agent(store(), model, max_repairs=0, grounded=False).ask(
+        "Does bonjour_delay need a restart?", v("18.7")
+    )
+    assert isinstance(result, Answer)
+    assert len(model.calls) == 2
+    assert "matched from" not in model.calls[0][1].content
+
+
 def test_uncovered_version_abstains_without_calling_the_model() -> None:
     model = Scripted()
     result = Agent(store(), model).ask("Is wal_keep_segments available?", v("8.4.0"))

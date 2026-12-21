@@ -91,34 +91,47 @@ class _Attempt:
 
 
 class Agent:
-    def __init__(self, store: GraphStore, model: ChatModel, max_repairs: int = MAX_REPAIRS) -> None:
+    def __init__(
+        self,
+        store: GraphStore,
+        model: ChatModel,
+        max_repairs: int = MAX_REPAIRS,
+        grounded: bool = True,
+    ) -> None:
         self._store = store
         self._model = model
         self._max_repairs = max_repairs
+        # grounded=False is the one-shot baseline: no lexicon binding and none of
+        # the deterministic pre-checks below. Paired with max_repairs=0 it spends
+        # exactly one draft, executed once through the same guard and answer step.
+        self._grounded = grounded
         self._coverage: Coverage = coverage(store)
         self._lexicon = Lexicon(store)
         self._system = prompts.QUERY_SYSTEM.format(schema=schema_summary(store))
 
     def ask(self, question: str, version: PgVersion) -> Answer | Abstention:
-        if not self._coverage.covers(version):
-            return Abstention(
-                Reason.VERSION_NOT_COVERED,
-                f"{version} is outside the ingested releases "
-                f"{self._coverage.first}..{self._coverage.last}",
-            )
-        unknown = self._lexicon.unknown_names(question)
-        if unknown:
-            return Abstention(
-                Reason.UNKNOWN_SUBJECT,
-                f"no parameter or condition named {', '.join(unknown)} in the graph",
-            )
-        bound = self._lexicon.bind(question)
-        near = tuple(gaps(self._store, bound, version))
-        presence = tuple(g for g in near if g.aspect == "exists")
-        if presence:
-            # Whether the subject exists at this version is unknown; nothing about it can be
-            # stated safely (ADR-0004).
-            return Abstention(Reason.CHANGED_NEAR_VERSION, _describe(presence), (), near)
+        bound: list[BoundSubject] = []
+        near: tuple[Gap, ...] = ()
+        if self._grounded:
+            if not self._coverage.covers(version):
+                return Abstention(
+                    Reason.VERSION_NOT_COVERED,
+                    f"{version} is outside the ingested releases "
+                    f"{self._coverage.first}..{self._coverage.last}",
+                )
+            unknown = self._lexicon.unknown_names(question)
+            if unknown:
+                return Abstention(
+                    Reason.UNKNOWN_SUBJECT,
+                    f"no parameter or condition named {', '.join(unknown)} in the graph",
+                )
+            bound = self._lexicon.bind(question)
+            near = tuple(gaps(self._store, bound, version))
+            presence = tuple(g for g in near if g.aspect == "exists")
+            if presence:
+                # Whether the subject exists at this version is unknown; nothing about it
+                # can be stated safely (ADR-0004).
+                return Abstention(Reason.CHANGED_NEAR_VERSION, _describe(presence), (), near)
         attempt = self._query(question, version, bound)
         steps = tuple(attempt.steps)
         if not attempt.rows:

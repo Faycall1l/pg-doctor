@@ -1,6 +1,7 @@
 """Systems compared on the benchmark: PG-Doctor and its baselines.
 
-- `AgentSystem`: the agent (graph, SPARQL, cited rows).
+- `AgentSystem`: the agent (graph, SPARQL, cited rows), or its one-shot
+  variant (no binding, no pre-checks, no repair; see `Agent(grounded=False)`).
 - `ClosedBook`: the same model answering from its own knowledge.
 - `TextRag`: the same model answering from BM25-retrieved chunks of the same
   source files, optionally filtered to the release nearest the asked version.
@@ -66,8 +67,9 @@ class System(Protocol):
 class AgentSystem:
     name = "pg-doctor"
 
-    def __init__(self, agent: Agent) -> None:
+    def __init__(self, agent: Agent, name: str = "pg-doctor") -> None:
         self._agent = agent
+        self.name = name
 
     def ask(self, question: str, version: PgVersion) -> Result:
         r = self._agent.ask(question, version)

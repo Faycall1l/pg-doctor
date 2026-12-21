@@ -5,7 +5,8 @@
     python -m pgdoctor.eval freeform --exclude bench/items.v1.jsonl --out bench/items.v2.jsonl
         [--seed 2]
     python -m pgdoctor.eval run --split dev --out bench/runs/NAME.jsonl
-        [--system pg-doctor|closed-book|rag|rag-versioned] [--items I] [--graph G] [--corpus C]
+        [--system pg-doctor|oneshot|closed-book|rag|rag-versioned|rag-2hop]
+        [--items I] [--graph G] [--corpus C]
     python -m pgdoctor.eval extract bench/runs/NAME.jsonl   # value extraction for value accuracy
     python -m pgdoctor.eval report bench/runs/NAME.jsonl [--items I] [--split dev]
     python -m pgdoctor.eval compare REFERENCE.jsonl OTHER.jsonl [...] [--split test]
@@ -93,7 +94,7 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--out", type=Path, required=True)
     r.add_argument(
         "--system",
-        choices=["pg-doctor", "closed-book", "rag", "rag-versioned", "rag-2hop"],
+        choices=["pg-doctor", "oneshot", "closed-book", "rag", "rag-versioned", "rag-2hop"],
         default="pg-doctor",
     )
     r.add_argument("--corpus", type=Path, default=DEFAULT_CORPUS)
@@ -187,6 +188,11 @@ def _system(name: str, model: ChatModel, graph: Path, corpus: Path) -> System:
         return AgentSystem(Agent(GraphStore.from_ntriples([graph]), model))
     if name == "closed-book":
         return ClosedBook(model)
+    if name == "oneshot":
+        return AgentSystem(
+            Agent(GraphStore.from_ntriples([graph]), model, max_repairs=0, grounded=False),
+            name="oneshot",
+        )
     if name == "rag-2hop":
         return TextRag(model, load_chunks(corpus), versioned=False, two_hop=True)
     return TextRag(model, load_chunks(corpus), versioned=name == "rag-versioned")
