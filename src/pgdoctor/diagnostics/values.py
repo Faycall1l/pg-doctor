@@ -5,7 +5,7 @@ source (`0.9`, `true`, `"pg_catalog.simple"`, `64 * 1024`, `WAL_LEVEL_REPLICA`);
 the server reports the resolved value as text (`0.9`, `on`, `pg_catalog.simple`,
 `65536`, `replica`). Literals and arithmetic on numbers are compared after
 normalisation; anything naming a C symbol is not comparable here, since its
-value is defined elsewhere (ADR-0004, ADR-0006).
+value is defined elsewhere.
 """
 
 from __future__ import annotations

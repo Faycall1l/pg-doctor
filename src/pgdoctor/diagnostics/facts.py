@@ -1,7 +1,7 @@
 """Graph facts about parameters at one version, looked up by SPARQL.
 
 A fact is `known` when the version lies inside an observed run, and `uncertain`
-when it lies strictly between two runs with different values (ADR-0004): the
+when it lies strictly between two runs with different values: the
 value changed at a release the graph did not read. Facts of parameters the
 graph has no statements for are absent from the result.
 """

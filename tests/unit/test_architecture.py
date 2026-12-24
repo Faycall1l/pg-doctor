@@ -1,4 +1,4 @@
-"""Enforce the dependency rules in AGENTS.md and docs/ARCHITECTURE.md."""
+"""Enforce the dependency rules between packages."""
 
 import ast
 from pathlib import Path

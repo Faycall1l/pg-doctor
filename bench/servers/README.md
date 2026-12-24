@@ -17,5 +17,4 @@ The Debian-based images (12, 14, 18) report `extension_destdir`, a parameter
 added by Debian's packaging patches. It is not in the PostgreSQL tree, so the
 graph does not know it.
 
-These files are the reference for `tests/integration/test_server_exports.py`
-and for the agreement figures in `docs/research/EXPERIMENTS.md`.
+These files are the reference for `tests/integration/test_server_exports.py`.

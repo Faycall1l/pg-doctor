@@ -18,7 +18,7 @@ from rdflib.plugins.sparql.parserutils import CompValue
 
 __all__ = ["ROW_LIMIT", "GuardedQuery", "QueryRejected", "guard"]
 
-# Upper bound on rows shown to the model; see docs/research/HEURISTICS.md (H2).
+# Upper bound on rows shown to the model; bounds the prompt size.
 ROW_LIMIT = 50
 
 PREFIXES = """PREFIX pgd: <https://faycall1l.github.io/pg-doctor/ns#>

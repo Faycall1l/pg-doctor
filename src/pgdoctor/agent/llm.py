@@ -2,7 +2,7 @@
 
 One small client works with any provider that serves `POST {base}/chat/completions`
 (hosted APIs and gateways alike), so models can be swapped for evaluation by
-changing environment variables. Inference is always remote (AGENTS.md).
+changing environment variables. Inference is always remote.
 """
 
 from __future__ import annotations

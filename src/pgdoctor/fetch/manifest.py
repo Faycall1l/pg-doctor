@@ -3,7 +3,7 @@
 The manifest is committed to the repository so a build is reproducible from it
 alone: tag names can in principle be moved, commit hashes cannot. It also
 bounds what the system may claim: a question about a version outside the
-manifest's coverage is answered with an abstention (ADR-0002).
+manifest's coverage is answered with an abstention.
 """
 
 from __future__ import annotations

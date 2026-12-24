@@ -17,5 +17,6 @@ or rejects nothing new.
   parameters, the rejected parameters, the misses and the false alarms.
 
 The scenarios were written by hand, before running the tool on them, and none
-was changed afterwards to fit the result. Results are in
-`docs/research/EXPERIMENTS.md`.
+was changed afterwards to fit the result. On 12 to 18,
+the first run predicted 10 of 11 rejections with one false alarm; after fixes to
+the tool it is 11 of 11. The held-out 10 to 13 trial is 4 of 4, no false alarm.

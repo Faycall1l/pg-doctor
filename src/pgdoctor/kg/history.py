@@ -1,4 +1,4 @@
-"""Fact histories over observed releases (ADR-0004).
+"""Fact histories over observed releases.
 
 Input: for each ingested release, in version order, the value a fact has there.
 Output: runs, i.e. maximal sequences of consecutive observations with the same
@@ -8,7 +8,7 @@ A lookup at version `v` is:
 
 - `Known` if `v` lies between the first and last observation of one run
   (inclusive). Unobserved versions inside a run are assumed to share its
-  value: heuristic H1 in docs/research/HEURISTICS.md.
+  value.
 - `Uncertain` if `v` lies strictly between two observations with different
   values: the change happened somewhere in that gap.
 - `NotCovered` if `v` is before the first or after the last observation.

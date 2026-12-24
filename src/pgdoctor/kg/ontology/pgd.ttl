@@ -13,7 +13,7 @@
     dcterms:title "PG-Doctor ontology"@en ;
     dcterms:description """Facts about PostgreSQL releases (configuration parameters, SQLSTATE
 codes) as statements that hold over runs of observed releases, each derived
-from a line span of the PostgreSQL source tree. See ADR-0004 and ADR-0005."""@en ;
+from a line span of the PostgreSQL source tree."""@en ;
     owl:versionInfo "0.1.0" .
 
 #################################################################
@@ -187,9 +187,9 @@ pgd:configGroup a pgd:Aspect ; rdfs:label "group"@en ;
 pgd:shortDescription a pgd:Aspect ; rdfs:label "short description"@en .
 pgd:longDescription a pgd:Aspect ; rdfs:label "long description"@en .
 pgd:bootValue a pgd:Aspect ; rdfs:label "compiled-in default"@en ;
-    rdfs:comment "C expression of the compiled-in default, not evaluated (ADR-0004)."@en .
+    rdfs:comment "C expression of the compiled-in default, not evaluated."@en .
 pgd:defaultValue a pgd:Aspect ; rdfs:label "default as the server reports it"@en ;
-    rdfs:comment "The compiled-in default with the macros and enum option labels of the release's tree substituted (ADR-0007). Symbols that configure or system headers define stay in place."@en .
+    rdfs:comment "The compiled-in default with the macros and enum option labels of the release's tree substituted. Symbols that configure or system headers define stay in place."@en .
 pgd:minValue a pgd:Aspect ; rdfs:label "minimum"@en .
 pgd:maxValue a pgd:Aspect ; rdfs:label "maximum"@en .
 pgd:enumOptions a pgd:Aspect ; rdfs:label "enum options table"@en .
@@ -257,7 +257,7 @@ pgd:severity-W a skos:Concept ; skos:inScheme pgd:Severities ; skos:notation "W"
 pgd:severity-S a skos:Concept ; skos:inScheme pgd:Severities ; skos:notation "S" ; skos:prefLabel "success"@en .
 
 #################################################################
-# Release notes (ADR-0008)
+# Release notes
 #################################################################
 
 pgd:ReleaseNoteEntry a owl:Class ;

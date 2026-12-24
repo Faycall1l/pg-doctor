@@ -9,7 +9,7 @@
    abstains. Citations are checked against the rows; gaps are attached to the
    answer by the system, not left to the model.
 
-Abstention reasons are a closed set (METHODS §4).
+Abstention reasons are a closed set.
 """
 
 from __future__ import annotations
@@ -40,7 +40,7 @@ from pgdoctor.kg.store import GraphStore
 
 __all__ = ["Abstention", "Agent", "Answer", "Reason", "Step"]
 
-# Repair budget after the first query; see docs/research/HEURISTICS.md (H4).
+# Repair budget after the first query; fixed small, as in SPINACH, not tuned.
 MAX_REPAIRS = 3
 
 _PERMALINK_PREFIX = "https://github.com/postgres/postgres/"
@@ -134,7 +134,7 @@ class Agent:
             presence = tuple(g for g in near if g.aspect == "exists")
             if presence:
                 # Whether the subject exists at this version is unknown; nothing about it
-                # can be stated safely (ADR-0004).
+                # can be stated safely.
                 return Abstention(Reason.CHANGED_NEAR_VERSION, _describe(presence), (), near)
         attempt = self._query(question, version, bound)
         steps = tuple(attempt.steps)

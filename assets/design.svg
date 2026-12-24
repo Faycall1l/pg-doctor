@@ -1,0 +1,159 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1540 860" role="img" font-family="Helvetica, Arial, sans-serif"><title>PG-Doctor system design</title><rect width="1540" height="860" rx="16" fill="#fff"/><text x="82" y="72.0" font-size="20" fill="#1d2330" text-anchor="middle" font-weight="700">PostgreSQL</text>
+<text x="82" y="96.4" font-size="20" fill="#1d2330" text-anchor="middle" font-weight="700">source tree</text>
+<path d="M61 122H92L109 139V184a6 6 0 0 1-6 6H61a6 6 0 0 1-6-6V128a6 6 0 0 1 6-6Z" fill="#9fb3d9" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M92 122V139H109" fill="none" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M66 150h32M66 160h32M66 170h22" stroke="#1d2330" stroke-width="2.5"/>
+<text x="82" y="212.0" font-size="17" fill="#1d2330" text-anchor="middle">GUC tables</text>
+<path d="M61 264H92L109 281V326a6 6 0 0 1-6 6H61a6 6 0 0 1-6-6V270a6 6 0 0 1 6-6Z" fill="#a9c9a4" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M92 264V281H109" fill="none" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M66 292h32M66 302h32M66 312h22" stroke="#1d2330" stroke-width="2.5"/>
+<text x="82" y="354.0" font-size="17" fill="#1d2330" text-anchor="middle">errcodes.txt</text>
+<path d="M61 406H92L109 423V468a6 6 0 0 1-6 6H61a6 6 0 0 1-6-6V412a6 6 0 0 1 6-6Z" fill="#f0cf85" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M92 406V423H109" fill="none" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M66 434h32M66 444h32M66 454h22" stroke="#1d2330" stroke-width="2.5"/>
+<text x="82" y="496.0" font-size="17" fill="#1d2330" text-anchor="middle">Headers, C files</text>
+<path d="M61 548H92L109 565V610a6 6 0 0 1-6 6H61a6 6 0 0 1-6-6V554a6 6 0 0 1 6-6Z" fill="#d99a9a" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M92 548V565H109" fill="none" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M66 576h32M66 586h32M66 596h22" stroke="#1d2330" stroke-width="2.5"/>
+<text x="82" y="638.0" font-size="17" fill="#1d2330" text-anchor="middle">Release notes</text>
+<path d="M160 118C178 118 178 130 178 150V350C178 372 182 385 198 385C182 385 178 398 178 420V640C178 662 178 672 160 672" fill="none" stroke="#1d2330" stroke-width="4"/>
+<path d="M196 385L220 385" fill="none" stroke="#1d2330" stroke-width="7" stroke-linejoin="round"/>
+<path d="M238 385L220.0 373.2L220.0 396.8Z" fill="#1d2330"/>
+<rect x="240" y="215" width="160" height="340" rx="22" fill="#d3d9ea" stroke="#7d86a3" stroke-width="2.5"/>
+<text x="320.0" y="251.0" font-size="20" fill="#1d2330" text-anchor="middle" font-weight="700">Parse</text>
+<g transform="translate(320 335)"><rect x="-7" y="-41" width="14" height="16" rx="3" fill="#7d86a3" transform="rotate(0)"/><rect x="-7" y="-41" width="14" height="16" rx="3" fill="#7d86a3" transform="rotate(45)"/><rect x="-7" y="-41" width="14" height="16" rx="3" fill="#7d86a3" transform="rotate(90)"/><rect x="-7" y="-41" width="14" height="16" rx="3" fill="#7d86a3" transform="rotate(135)"/><rect x="-7" y="-41" width="14" height="16" rx="3" fill="#7d86a3" transform="rotate(180)"/><rect x="-7" y="-41" width="14" height="16" rx="3" fill="#7d86a3" transform="rotate(225)"/><rect x="-7" y="-41" width="14" height="16" rx="3" fill="#7d86a3" transform="rotate(270)"/><rect x="-7" y="-41" width="14" height="16" rx="3" fill="#7d86a3" transform="rotate(315)"/><circle r="30" fill="#9fb3d9" stroke="#1d2330" stroke-width="2.5"/><circle r="11" fill="#d3d9ea" stroke="#1d2330" stroke-width="2.5"/></g>
+<text x="320" y="420.0" font-size="16" fill="#1d2330" text-anchor="middle">57 release tags</text>
+<text x="320" y="439.5" font-size="16" fill="#1d2330" text-anchor="middle">one parser per</text>
+<text x="320" y="459.0" font-size="16" fill="#1d2330" text-anchor="middle">file type</text>
+<text x="320" y="478.6" font-size="16" fill="#1d2330" text-anchor="middle">file, tag and</text>
+<text x="320" y="498.1" font-size="16" fill="#1d2330" text-anchor="middle">lines kept</text>
+<path d="M400 385L424 385" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M436 385L424.0 377.4L424.0 392.6Z" fill="#1d2330"/>
+<path d="M447 350H478L495 367V412a6 6 0 0 1-6 6H447a6 6 0 0 1-6-6V356a6 6 0 0 1 6-6Z" fill="#d2d2d2" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M478 350V367H495" fill="none" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M452 378h32M452 388h32M452 398h22" stroke="#1d2330" stroke-width="2.5"/>
+<text x="468" y="442.0" font-size="16" fill="#1d2330" text-anchor="middle">Snapshot</text>
+<text x="468" y="461.5" font-size="16" fill="#1d2330" text-anchor="middle">per release</text>
+<path d="M500 385L524 385" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M536 385L524.0 377.4L524.0 392.6Z" fill="#1d2330"/>
+<rect x="538" y="215" width="160" height="340" rx="22" fill="#d3d9ea" stroke="#7d86a3" stroke-width="2.5"/>
+<text x="618.0" y="251.0" font-size="20" fill="#1d2330" text-anchor="middle" font-weight="700">Compare</text>
+<rect x="562" y="292" width="19" height="22" rx="3" fill="#4f8a4b" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="585" y="292" width="19" height="22" rx="3" fill="#4f8a4b" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="608" y="292" width="19" height="22" rx="3" fill="#4f8a4b" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="631" y="292" width="19" height="22" rx="3" fill="#fff" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="654" y="292" width="19" height="22" rx="3" fill="#fff" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="562" y="321" width="19" height="22" rx="3" fill="#fff" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="585" y="321" width="19" height="22" rx="3" fill="#fff" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="608" y="321" width="19" height="22" rx="3" fill="#fff" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="631" y="321" width="19" height="22" rx="3" fill="#4f8a4b" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="654" y="321" width="19" height="22" rx="3" fill="#4f8a4b" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="562" y="350" width="19" height="22" rx="3" fill="#fff" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="585" y="350" width="19" height="22" rx="3" fill="#fff" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="608" y="350" width="19" height="22" rx="3" fill="#4f8a4b" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="631" y="350" width="19" height="22" rx="3" fill="#fff" stroke="#1d2330" stroke-width="1.5"/>
+<rect x="654" y="350" width="19" height="22" rx="3" fill="#4f8a4b" stroke="#1d2330" stroke-width="1.5"/>
+<text x="618" y="420.0" font-size="16" fill="#1d2330" text-anchor="middle">each fact becomes</text>
+<text x="618" y="439.5" font-size="16" fill="#1d2330" text-anchor="middle">runs of releases</text>
+<text x="618" y="459.0" font-size="16" fill="#1d2330" text-anchor="middle">where it was</text>
+<text x="618" y="478.6" font-size="16" fill="#1d2330" text-anchor="middle">observed</text>
+<path d="M698 385L724 385" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M736 385L724.0 377.4L724.0 392.6Z" fill="#1d2330"/>
+<rect x="738" y="215" width="170" height="340" rx="22" fill="#d3d9ea" stroke="#7d86a3" stroke-width="2.5"/>
+<text x="823.0" y="251.0" font-size="20" fill="#1d2330" text-anchor="middle" font-weight="700">RDF graph</text>
+<path d="M823 330L775 297" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M823 330L872 293" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M823 330L778 367" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M823 330L870 369" stroke="#1d2330" stroke-width="2.5"/>
+<circle cx="823" cy="330" r="17" fill="#9fb3d9" stroke="#1d2330" stroke-width="2.5"/>
+<circle cx="775" cy="297" r="12" fill="#a9c9a4" stroke="#1d2330" stroke-width="2.5"/>
+<circle cx="872" cy="293" r="12" fill="#f0cf85" stroke="#1d2330" stroke-width="2.5"/>
+<circle cx="778" cy="367" r="12" fill="#d99a9a" stroke="#1d2330" stroke-width="2.5"/>
+<circle cx="870" cy="369" r="12" fill="#a9c9a4" stroke="#1d2330" stroke-width="2.5"/>
+<text x="823" y="420.0" font-size="16" fill="#1d2330" text-anchor="middle">457 parameters</text>
+<text x="823" y="439.5" font-size="16" fill="#1d2330" text-anchor="middle">264 SQLSTATEs</text>
+<text x="823" y="459.0" font-size="16" fill="#1d2330" text-anchor="middle">120,137 triples</text>
+<text x="823" y="478.6" font-size="16" fill="#1d2330" text-anchor="middle">SHACL-validated</text>
+<text x="823" y="498.1" font-size="16" fill="#1d2330" text-anchor="middle">read-only SPARQL</text>
+<path d="M908 350L934 350L934 235L956 235" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M968 235L956.0 227.4L956.0 242.6Z" fill="#1d2330"/>
+<path d="M908 420L934 420L934 630L956 630" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M968 630L956.0 622.4L956.0 637.6Z" fill="#1d2330"/>
+<rect x="970" y="30" width="420" height="440" rx="22" fill="#d3d9ea" stroke="#7d86a3" stroke-width="2.5"/>
+<text x="1180.0" y="66.0" font-size="20" fill="#1d2330" text-anchor="middle" font-weight="700">Agent</text>
+<rect x="994" y="92" width="170" height="78" rx="12" fill="#fff" stroke="#7d86a3" stroke-width="2"/>
+<text x="1079.0" y="123.0" font-size="17" fill="#1d2330" text-anchor="middle" font-weight="700">Bind names</text>
+<text x="1079.0" y="148.0" font-size="15" fill="#1d2330" text-anchor="middle">and check version</text>
+<rect x="1196" y="92" width="170" height="78" rx="12" fill="#fff" stroke="#7d86a3" stroke-width="2"/>
+<text x="1281.0" y="123.0" font-size="17" fill="#1d2330" text-anchor="middle" font-weight="700">Draft SPARQL</text>
+<text x="1281.0" y="148.0" font-size="15" fill="#1d2330" text-anchor="middle">one query</text>
+<g transform="translate(1362 89)" stroke="#1d2330" stroke-width="2"><path d="M0-13V-19" /><circle cy="-21" r="2.5" fill="#e5ae45"/><rect x="-15" y="-13" width="30" height="24" rx="6" fill="#f0cf85"/><circle cx="-6" cy="-2" r="2.4" fill="#1d2330"/><circle cx="6" cy="-2" r="2.4" fill="#1d2330"/><path d="M-5 5H5"/></g>
+<rect x="1196" y="230" width="170" height="78" rx="12" fill="#fff" stroke="#7d86a3" stroke-width="2"/>
+<text x="1281.0" y="261.0" font-size="17" fill="#1d2330" text-anchor="middle" font-weight="700">Guard and run</text>
+<text x="1281.0" y="286.0" font-size="15" fill="#1d2330" text-anchor="middle">SELECT, 50 rows</text>
+<rect x="1196" y="368" width="170" height="78" rx="12" fill="#fff" stroke="#7d86a3" stroke-width="2"/>
+<text x="1281.0" y="399.0" font-size="17" fill="#1d2330" text-anchor="middle" font-weight="700">Answer</text>
+<text x="1281.0" y="424.0" font-size="15" fill="#1d2330" text-anchor="middle">from returned rows</text>
+<g transform="translate(1362 365)" stroke="#1d2330" stroke-width="2"><path d="M0-13V-19" /><circle cy="-21" r="2.5" fill="#e5ae45"/><rect x="-15" y="-13" width="30" height="24" rx="6" fill="#f0cf85"/><circle cx="-6" cy="-2" r="2.4" fill="#1d2330"/><circle cx="6" cy="-2" r="2.4" fill="#1d2330"/><path d="M-5 5H5"/></g>
+<rect x="994" y="368" width="170" height="78" rx="12" fill="#fff" stroke="#7d86a3" stroke-width="2"/>
+<text x="1079.0" y="399.0" font-size="17" fill="#1d2330" text-anchor="middle" font-weight="700">Check citations</text>
+<text x="1079.0" y="424.0" font-size="15" fill="#1d2330" text-anchor="middle">source permalinks</text>
+<path d="M1164 131L1183 131" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1195 131L1183.0 123.4L1183.0 138.6Z" fill="#1d2330"/>
+<path d="M1310 170L1310 217" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1310 229L1302.4 217.0L1317.6 217.0Z" fill="#1d2330"/>
+<path d="M1281 308L1281 355" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1281 367L1273.4 355.0L1288.6 355.0Z" fill="#1d2330"/>
+<path d="M1196 407L1177 407" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1165 407L1177.0 414.6L1177.0 399.4Z" fill="#1d2330"/>
+<path d="M1236 230L1236 189" fill="none" stroke="#e5ae45" stroke-width="7" stroke-linejoin="round"/>
+<path d="M1236 171L1247.8 189.0L1224.2 189.0Z" fill="#e5ae45"/>
+<text x="1218" y="206.0" font-size="16" fill="#8a5d0c" text-anchor="end" font-weight="700">repair, up to 3</text>
+<g transform="translate(1010 290)" stroke="#1d2330" stroke-width="2"><path d="M0-13V-19" /><circle cy="-21" r="2.5" fill="#e5ae45"/><rect x="-15" y="-13" width="30" height="24" rx="6" fill="#f0cf85"/><circle cx="-6" cy="-2" r="2.4" fill="#1d2330"/><circle cx="6" cy="-2" r="2.4" fill="#1d2330"/><path d="M-5 5H5"/></g>
+<text x="1034" y="294.0" font-size="15" fill="#1d2330" text-anchor="start">language model</text>
+<rect x="970" y="520" width="420" height="220" rx="22" fill="#d3d9ea" stroke="#7d86a3" stroke-width="2.5"/>
+<text x="1180.0" y="556.0" font-size="20" fill="#1d2330" text-anchor="middle" font-weight="700">Diagnostics</text>
+<rect x="994" y="596" width="170" height="78" rx="12" fill="#fff" stroke="#7d86a3" stroke-width="2"/>
+<text x="1079.0" y="627.0" font-size="17" fill="#1d2330" text-anchor="middle" font-weight="700">Read settings</text>
+<text x="1079.0" y="652.0" font-size="15" fill="#1d2330" text-anchor="middle">one server</text>
+<rect x="1196" y="596" width="170" height="78" rx="12" fill="#fff" stroke="#7d86a3" stroke-width="2"/>
+<text x="1281.0" y="627.0" font-size="17" fill="#1d2330" text-anchor="middle" font-weight="700">Compare</text>
+<text x="1281.0" y="652.0" font-size="15" fill="#1d2330" text-anchor="middle">current and target</text>
+<path d="M1164 635L1183 635" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1195 635L1183.0 627.4L1183.0 642.6Z" fill="#1d2330"/>
+<text x="1180" y="712.0" font-size="15" fill="#1d2330" text-anchor="middle">no language model</text>
+<path d="M1449 70H1480L1497 87V132a6 6 0 0 1-6 6H1449a6 6 0 0 1-6-6V76a6 6 0 0 1 6-6Z" fill="#9fb3d9" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M1480 70V87H1497" fill="none" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M1454 98h32M1454 108h32M1454 118h22" stroke="#1d2330" stroke-width="2.5"/>
+<text x="1470" y="162.0" font-size="16" fill="#1d2330" text-anchor="middle">Question</text>
+<text x="1470" y="181.5" font-size="16" fill="#1d2330" text-anchor="middle">and version</text>
+<path d="M1440 104L1424 104L1424 14L1079 14L1079 79" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1079 91L1071.4 79.0L1086.6 79.0Z" fill="#1d2330"/>
+<path d="M1449 232H1480L1497 249V294a6 6 0 0 1-6 6H1449a6 6 0 0 1-6-6V238a6 6 0 0 1 6-6Z" fill="#cfe3cb" stroke="#4f8a4b" stroke-width="2.5"/>
+<path d="M1480 232V249H1497" fill="none" stroke="#4f8a4b" stroke-width="2.5"/>
+<path d="M-13-6L-4 4L14-16" transform="translate(1470 274)" fill="none" stroke="#4f8a4b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1470" y="324.0" font-size="16" fill="#3c6e39" text-anchor="middle" font-weight="700">Cited answer</text>
+<text x="1470" y="343.5" font-size="16" fill="#3c6e39" text-anchor="middle" font-weight="700">and its query</text>
+<path d="M1449 372H1480L1497 389V434a6 6 0 0 1-6 6H1449a6 6 0 0 1-6-6V378a6 6 0 0 1 6-6Z" fill="#f1d3d3" stroke="#a94f4f" stroke-width="2.5"/>
+<path d="M1480 372V389H1497" fill="none" stroke="#a94f4f" stroke-width="2.5"/>
+<path d="M-10-15L10 5M10-15L-10 5" transform="translate(1470 414)" fill="none" stroke="#a94f4f" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1470" y="464.0" font-size="16" fill="#8f3d3d" text-anchor="middle" font-weight="700">Abstention</text>
+<text x="1470" y="483.5" font-size="16" fill="#8f3d3d" text-anchor="middle" font-weight="700">with a reason</text>
+<path d="M1449 601H1480L1497 618V663a6 6 0 0 1-6 6H1449a6 6 0 0 1-6-6V607a6 6 0 0 1 6-6Z" fill="#cfe3cb" stroke="#4f8a4b" stroke-width="2.5"/>
+<path d="M1480 601V618H1497" fill="none" stroke="#4f8a4b" stroke-width="2.5"/>
+<path d="M-13-6L-4 4L14-16" transform="translate(1470 643)" fill="none" stroke="#4f8a4b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+<text x="1470" y="693.0" font-size="16" fill="#3c6e39" text-anchor="middle" font-weight="700">Upgrade</text>
+<text x="1470" y="712.5" font-size="16" fill="#3c6e39" text-anchor="middle" font-weight="700">report</text>
+<path d="M1390 266L1425 266" fill="none" stroke="#4f8a4b" stroke-width="6" stroke-linejoin="round"/>
+<path d="M1441 266L1425.0 255.6L1425.0 276.4Z" fill="#4f8a4b"/>
+<path d="M1390 406L1425 406" fill="none" stroke="#a94f4f" stroke-width="6" stroke-linejoin="round"/>
+<path d="M1441 406L1425.0 395.6L1425.0 416.4Z" fill="#a94f4f"/>
+<path d="M1390 635L1425 635" fill="none" stroke="#4f8a4b" stroke-width="6" stroke-linejoin="round"/>
+<path d="M1441 635L1425.0 624.6L1425.0 645.4Z" fill="#4f8a4b"/>
+<path d="M1058 775H1089L1106 792V837a6 6 0 0 1-6 6H1058a6 6 0 0 1-6-6V781a6 6 0 0 1 6-6Z" fill="#f0cf85" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M1089 775V792H1106" fill="none" stroke="#1d2330" stroke-width="2.5"/>
+<path d="M1063 803h32M1063 813h32M1063 823h22" stroke="#1d2330" stroke-width="2.5"/>
+<text x="1118" y="805.0" font-size="16" fill="#1d2330" text-anchor="start">pg_settings, from a session</text>
+<text x="1118" y="824.5" font-size="16" fill="#1d2330" text-anchor="start">or a CSV export</text>
+<path d="M1079 774L1079 687" fill="none" stroke="#1d2330" stroke-width="4" stroke-linejoin="round"/>
+<path d="M1079 675L1086.6 687.0L1071.4 687.0Z" fill="#1d2330"/></svg>

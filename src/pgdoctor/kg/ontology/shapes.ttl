@@ -48,7 +48,7 @@ pgds:Statement a sh:NodeShape ;
     sh:property [ sh:path pgd:lastObserved ; sh:minCount 1 ; sh:maxCount 1 ; sh:class pgd:Release ] ;
     sh:property [ sh:path pgd:previousDifferent ; sh:maxCount 1 ; sh:class pgd:Release ] ;
     sh:property [ sh:path pgd:nextDifferent ; sh:maxCount 1 ; sh:class pgd:Release ] ;
-    # No provenance, no statement (AGENTS.md).
+    # No provenance, no statement.
     sh:property [ sh:path prov:wasDerivedFrom ; sh:minCount 1 ; sh:class pgd:SourceSpan ] ;
     # Exactly one way of giving the value.
     sh:xone ( [ sh:property [ sh:path pgd:value ; sh:minCount 1 ; sh:maxCount 1 ] ]

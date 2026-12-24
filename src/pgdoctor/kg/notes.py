@@ -3,7 +3,7 @@
 Entries are events, not facts that hold over a run of releases, so they are
 not statements: each is a `pgd:ReleaseNoteEntry` with its release, text,
 section and source span, and a `pgd:mentions` link to every known parameter
-it marks up (ADR-0008). Entries that name no known parameter are left out;
+it marks up. Entries that name no known parameter are left out;
 the graph is about parameters and SQLSTATE codes, and release notes are kept
 as evidence for those.
 """

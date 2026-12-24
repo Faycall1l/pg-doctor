@@ -1,7 +1,7 @@
 """Upgrade readiness: what changes for this server's settings at a target version.
 
 For each setting the server reports, the graph is read at the server's version
-and at the target (ADR-0006):
+and at the target:
 
 - `removed`: the parameter does not exist at the target. If it is set in a
   configuration file the new server will not start (guc.c: "During postmaster
@@ -10,7 +10,7 @@ and at the target (ADR-0006):
   default differs at the target, so behaviour changes without any edit.
   Differences involving C symbols are reported as `symbolic_default` instead,
   since a literal replaced by a macro of the same value looks the same
-  (ADR-0004).
+ .
 - `context_changed`: an explicitly set parameter changes context (for example
   from reloadable to restart-only), which changes how it is operated.
 - `uncertain`: the fact changed at a release the graph did not read between

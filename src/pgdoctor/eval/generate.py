@@ -268,7 +268,7 @@ def generate(store: GraphStore, seed: int = 1, exclude: frozenset[str] = frozens
             )
 
     # DEFAULT_CHANGE: exactly two runs with numeric values (excludes literal-to-macro
-    # refactors, ADR-0004).
+    # refactors).
     defaults: dict[str, list[Statement]] = defaultdict(list)
     for s in pick("bootValue", "parameter"):
         defaults[s.subject].append(s)

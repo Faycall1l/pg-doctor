@@ -1,69 +1,85 @@
+<img src="assets/logo.svg" width="88" alt="PG-Doctor logo">
+
 # PG-Doctor
 
-Answers PostgreSQL support questions for a specific server version. Each
-answer comes with the SPARQL query that produced it and the source lines it
-rests on, or a stated reason for not answering.
+PG-Doctor answers PostgreSQL support questions for a specific server version.
+Each answer comes with the SPARQL query that produced it and the source lines it
+rests on. When the evidence is missing, it abstains and gives a reason.
 
-It also checks a server before an upgrade: from one read-only query on
-`pg_settings`, it lists the settings that stop existing, change default or
-change context at the target version, each with the source lines it rests on.
+It also checks a server before an upgrade. From one read-only query on
+`pg_settings`, it lists the settings that are removed or change default or
+context at the target version, with the source lines for each.
 
-## Approach
+![System design: PostgreSQL source files are parsed at each release, compared, and stored as an RDF graph used by the agent and the diagnostics](assets/design.svg)
 
-1. Parse files from the PostgreSQL repository at each release tag (error codes,
-   configuration parameters, symbol definitions, release notes). Every record keeps
-   its file, tag and line span.
-2. Diff the per-tag snapshots to get the versions in which each fact holds.
-3. Store the result as RDF under a small OWL ontology, validated with SHACL.
-4. An LLM translates a question into SPARQL over that graph, runs it, repairs
-   it on errors, and answers from the rows with citations or abstains.
-5. Diagnostics compare a server's `pg_settings` with the graph at its version
-   and at an upgrade target (ADR-0006), with defaults resolved through the
-   tree's macros and enum tables (ADR-0007); no LLM is involved.
-6. Evaluate on question sets with version traps and unanswerable items, against
-   text-retrieval and closed-book baselines (`bench/README.md`).
+## How it works
 
-Short technical report: `docs/REPORT.md`.
-Design and references: `docs/ARCHITECTURE.md`, `docs/METHODS.md`, `docs/adr/`.
-Prior work: `docs/research/related-work.md`.
+1. **Parse.** Configuration parameters, SQLSTATE codes, symbol definitions and
+   release notes are read from the PostgreSQL repository at 57 pinned release
+   tags (9.6.0 to 19.0). Every record keeps its file, tag and line span.
+2. **Compare.** Snapshots of successive releases are compared to find the runs of
+   releases over which each fact was observed. A version that falls between two
+   different values is reported as uncertain.
+3. **Store.** The result is an RDF graph with a small OWL ontology, validated with
+   SHACL. It covers 457 parameters and 264 SQLSTATE codes.
+4. **Ask.** A language model translates the question into SPARQL. The query is
+   checked, run, repaired if needed, and answered from the returned rows.
+5. **Diagnose.** A server's settings are compared with the graph at its version
+   and at the upgrade target. This step uses no language model.
 
-## Status
+## Results
 
-Graph: 57 releases (9.6.0 to 19.0), 457 parameters, 264 SQLSTATE codes,
-594 release note entries linked to the parameters they name.
-Held-out free-form questions (bench v2, run once): strict accuracy 0.921
-[0.871, 0.964] and no wrong answers among those answered, against 0.550 for
-BM25 retrieval over the same sources (value accuracy; PG-Doctor's is also
-0.921). The questions are generated from the graph, and `docs/REPORT.md` lists
-what the comparison does and does not support.
+Value accuracy on answerable test questions, against the best baseline on each set:
 
-Diagnostics on five stock servers (12 to 18) agree with the graph on existence
-and context, with one disagreement on defaults (a packaging patch). The upgrade
-check from 12.22 to 18.7 matches the real servers' removed parameters and
-default changes exactly. Upgrade trials with changed configurations are judged
-by whether the newer server starts: on a held-out 10 to 13 set, 4 of 4 rejected
-settings were predicted, with no false alarm.
+| Set | n | PG-Doctor | Best baseline | p (Holm) |
+|---|---|---|---|---|
+| v1: templated questions | 112 | 0.830 | 0.643 (text RAG) | 0.0011 |
+| v2: free-form wording, unseen subjects | 140 | 0.921 | 0.550 (both RAGs) | ≤ 2.7e-10 |
+| v3: resolved defaults, old names, notes | 56 | 0.875 | 0.625 (versioned RAG) | 0.0043 |
+| v4: resolved defaults, unseen parameters | 24 | 0.917 | 0.250 (closed book) | 0.00014 |
 
-Reference documentation is not ingested. Results are recorded in
-`docs/research/EXPERIMENTS.md` and features in `CHANGELOG.md`.
+The questions are generated from the graph, and none were written by PostgreSQL
+users. The baselines are BM25 retrieval over the source files and the same model
+without retrieval. Dense, hybrid and documentation-based retrieval have not been
+tested. Models, intervals, ablations and caveats are in
+[`bench/README.md`](bench/README.md).
 
-## Development
+The diagnostics were compared with five stock servers (12, 14, 16, 17 and 18).
+The graph agrees with all of them on which parameters exist and on their
+contexts, and disagrees on one default that the Docker images patch. The upgrade
+check from 12.22 to 18.7 finds the same 13 missing parameters and 8 changed
+defaults as the two real servers.
+
+## Usage
 
 ```sh
 uv sync --extra dev
-uv run ruff check && uv run mypy && uv run pytest
 
-# Build the graph from the pinned releases (downloads ~2 MB on first run)
-uv run python -m pgdoctor.build      # -> data/build/pgdoctor.nt, SHACL-validated
+# Build the graph from the pinned releases
+uv run python -m pgdoctor.build
 
-# Ask a question (any OpenAI-compatible endpoint; see .env.example)
+# Ask a question (any OpenAI-compatible endpoint; copy .env.example to .env)
 set -a && source .env && set +a
 uv run python -m pgdoctor.agent "Does max_connections need a restart?" --version 15.4
 
-# Upgrade check from a psql export (nothing to install on the server)
+# Check an upgrade from a psql export
 psql -XAt -c "COPY ($(uv run python -m pgdoctor.diagnostics sql)) TO STDOUT WITH CSV HEADER" > settings.csv
 uv run python -m pgdoctor.diagnostics upgrade --csv settings.csv --target 18.0
-# or connect directly (read-only session): uv sync --extra live; --dsn postgresql://...
 ```
 
-Working agreement: `AGENTS.md`.
+To read a live server directly, install with `uv sync --extra live` and pass
+`--dsn postgresql://...`. The session is read-only.
+
+Run the checks with `uv run ruff check && uv run mypy && uv run pytest`.
+
+## Limits
+
+The graph covers configuration parameters and SQLSTATE codes. It does not include
+the reference documentation, catalogs or functions. Values set by `configure`,
+such as the default port, cannot be read from the source tree. Questions that use
+a parameter's old name usually end in an abstention.
+
+## License
+
+MIT. The files in `tests/fixtures/postgres` come from PostgreSQL and are under the
+[PostgreSQL License](tests/fixtures/postgres/COPYRIGHT).

@@ -1,4 +1,4 @@
-"""Where a record came from: a line span of a file at a git ref (ADR-0001)."""
+"""Where a record came from: a line span of a file at a git ref."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""PostgreSQL version model: the only place version strings are parsed (ADR-0002)."""
+"""PostgreSQL version model: the only place version strings are parsed."""
 
 from __future__ import annotations
 

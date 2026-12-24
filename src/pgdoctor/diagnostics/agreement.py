@@ -2,10 +2,10 @@
 
 A server's pg_settings lists every parameter it knows, with its context and
 compiled-in default (`boot_val`). At the server's version the graph should say
-the same; each server is therefore a test of the graph at one release
-(ADR-0006). Results are counted per aspect as agree, disagree or not
-comparable (uncertain facts, values naming C symbols), and every disagreement
-is listed with the graph's evidence.
+the same; each server is therefore a test of the graph at one release.
+Results are counted per aspect as agree, disagree or not comparable
+(uncertain facts, values naming C symbols), and every disagreement is listed
+with the graph's evidence.
 """
 
 from __future__ import annotations

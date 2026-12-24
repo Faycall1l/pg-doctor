@@ -1,4 +1,4 @@
-"""Export releases and fact histories to RDF under the pgd ontology (ADR-0005)."""
+"""Export releases and fact histories to RDF under the pgd ontology."""
 
 from __future__ import annotations
 

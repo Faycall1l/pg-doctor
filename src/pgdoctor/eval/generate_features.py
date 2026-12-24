@@ -1,5 +1,5 @@
 """Item set v3: questions that resolved defaults, old names and release notes
-make answerable (ADR-0007, ADR-0008).
+make answerable.
 
 Gold comes from the graph, as in v1 (`generate.py`), and every gold value is a
 whole cell the right query returns:

@@ -1,7 +1,7 @@
 """Prompt text for the two model calls: writing SPARQL, and answering from rows.
 
 The examples are written against the ontology, not taken from any evaluation
-set (AGENTS.md: benchmark questions never appear in src/).
+set: benchmark questions never appear in src/.
 """
 
 from __future__ import annotations

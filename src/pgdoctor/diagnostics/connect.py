@@ -3,7 +3,7 @@
 The session is opened read-only (`default_transaction_read_only=on`) with a
 statement timeout, runs SNAPSHOT_SQL and, if the role may read it,
 FILE_SETTINGS_SQL, and closes. Without psycopg, export the same queries with
-psql and use `settings.read_csv` (ADR-0006).
+psql and use `settings.read_csv`.
 """
 
 from __future__ import annotations

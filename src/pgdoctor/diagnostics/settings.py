@@ -1,7 +1,7 @@
 """What a server reports about its settings: a read of `pg_settings`, and
 optionally of `pg_file_settings`.
 
-SNAPSHOT_SQL is what diagnostics need from a server (ADR-0006). It can run
+SNAPSHOT_SQL is what diagnostics need from a server. It can run
 through `diagnostics.connect`, or offline with psql, which writes the CSV that
 `read_csv` reads:
 
