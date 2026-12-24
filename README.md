@@ -11,7 +11,7 @@ change context at the target version, each with the source lines it rests on.
 ## Approach
 
 1. Parse files from the PostgreSQL repository at each release tag (error codes,
-   configuration parameters, release notes, reference docs). Every record keeps
+   configuration parameters, symbol definitions, release notes). Every record keeps
    its file, tag and line span.
 2. Diff the per-tag snapshots to get the versions in which each fact holds.
 3. Store the result as RDF under a small OWL ontology, validated with SHACL.
@@ -33,13 +33,19 @@ Graph: 57 releases (9.6.0 to 19.0), 457 parameters, 264 SQLSTATE codes,
 594 release note entries linked to the parameters they name.
 Held-out free-form questions (bench v2, run once): strict accuracy 0.921
 [0.871, 0.964] and no wrong answers among those answered, against 0.550 for
-BM25 retrieval over the same sources. Reference docs are not ingested yet. Diagnostics on five stock servers (12 to 18): no disagreement
-on existence or context, one on defaults (a packaging patch), and the upgrade
+BM25 retrieval over the same sources (value accuracy; PG-Doctor's is also
+0.921). The questions are generated from the graph, and `docs/REPORT.md` lists
+what the comparison does and does not support.
+
+Diagnostics on five stock servers (12 to 18) agree with the graph on existence
+and context, with one disagreement on defaults (a packaging patch). The upgrade
 check from 12.22 to 18.7 matches the real servers' removed parameters and
-default changes exactly. Upgrade trials with changed configurations, judged by
-whether the newer server starts: 4 of 4 rejected settings predicted, with no
-false alarm, on a held-out 10 to 13 set (`docs/research/EXPERIMENTS.md`). `CHANGELOG.md` lists
-what works; nothing else is implied.
+default changes exactly. Upgrade trials with changed configurations are judged
+by whether the newer server starts: on a held-out 10 to 13 set, 4 of 4 rejected
+settings were predicted, with no false alarm.
+
+Reference documentation is not ingested. Results are recorded in
+`docs/research/EXPERIMENTS.md` and features in `CHANGELOG.md`.
 
 ## Development
 
