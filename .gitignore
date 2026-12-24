@@ -12,7 +12,7 @@ __pycache__/
 data/cache/
 data/build/
 
-# Benchmark runs: raw per-item results; headline numbers go to docs.
+# Working directory for new benchmark runs. Published runs are in bench/results/.
 bench/runs/
 .DS_Store
 bench/upgrade/*/work/

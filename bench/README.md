@@ -177,8 +177,35 @@ retrieval in general.
 
 Differences under about 0.1 are within noise at this size.
 
-Raw per-item outputs are not in the repository. `python -m pgdoctor.eval` runs
-every system and scores it.
+# Raw outputs
+
+`bench/results/` holds the output of every run, one JSON line per question: the
+answer or abstention reason, the SPARQL steps, the returned rows, the cited
+sources, the latency, the model and the commit. The `.values.jsonl` file next to
+a run holds the value extracted from each answer, which value accuracy is
+computed from. Scoring reads these files and calls no model:
+
+```sh
+uv run python -m pgdoctor.eval report bench/results/v2-pg-doctor-qwen3.5-9b-long-b802896.jsonl \
+    --items bench/items.v2.jsonl --split test
+```
+
+`compare` takes a reference run and the baselines, and prints the paired tests.
+
+| Results above | Files in `bench/results/` |
+|---|---|
+| v1, PG-Doctor `15156b3` (held out) and `0fb79af` | `qwen3.5-9b-nothink-test-*` |
+| v1, baselines with qwen3.5-9b | `rag-qwen*`, `rag-versioned-qwen*`, `closed-book-qwen*` |
+| v1, other models | `*-ministral-*`, `*-gemma-*` |
+| v2 | `v2-*` |
+| v3 and v4 | `v3-test-*`, `v4-test-*` |
+| Ablations | `pg-doctor-qwen3.5-9b-long-dev-31e4ad1` (full agent), `abl-*`, `oneshot-*-dev` |
+
+The remaining `dev` files are tuning runs. The first two v1 runs and the v3 `dev`
+runs have no extracted values. `v4-test-rag-2hop` and `v4-test-rag-2hop2` are two
+versions of two-hop RAG, tried after the v4 results were known (0.083 and 0.292). A commit ending in `+dirty` means the code had
+uncommitted changes when the run started. Commit hashes were updated to match
+this repository's history; nothing else in the files was changed.
 
 ## Graph version the item sets belong to
 

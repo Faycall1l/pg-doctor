@@ -10,6 +10,9 @@ It also checks a server before an upgrade. From one read-only query on
 `pg_settings`, it lists the settings that are removed or change default or
 context at the target version, with the source lines for each.
 
+The design and the results are explained in
+[this blog post](https://faycall1l.github.io/blog/pg-doctor-postgresql-at-a-version/).
+
 ![System design: PostgreSQL source files are parsed at each release, compared, and stored as an RDF graph used by the agent and the diagnostics](assets/design.svg)
 
 ## How it works

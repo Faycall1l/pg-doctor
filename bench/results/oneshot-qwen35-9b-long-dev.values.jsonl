@@ -1,0 +1,48 @@
+{"item_id": "exists-003", "value": "true"}
+{"item_id": "exists-004", "value": "true"}
+{"item_id": "exists-011", "value": "true"}
+{"item_id": "exists-012", "value": "true"}
+{"item_id": "exists-013", "value": "true"}
+{"item_id": "exists-014", "value": "true"}
+{"item_id": "exists-017", "value": "true"}
+{"item_id": "exists-018", "value": "true"}
+{"item_id": "exists-033", "value": "false"}
+{"item_id": "exists-034", "value": "true"}
+{"item_id": "exists-045", "value": "true"}
+{"item_id": "exists-046", "value": "true"}
+{"item_id": "exists-057", "value": "true"}
+{"item_id": "exists-058", "value": "true"}
+{"item_id": "exists-059", "value": "false"}
+{"item_id": "exists-060", "value": "true"}
+{"item_id": "context-001", "value": "anytime_user"}
+{"item_id": "context-008", "value": "anytime_superuser"}
+{"item_id": "context-016", "value": "reload"}
+{"item_id": "context-018", "value": "anytime_user"}
+{"item_id": "context-025", "value": "anytime_superuser"}
+{"item_id": "default-011", "value": "true"}
+{"item_id": "default-014", "value": "false"}
+{"item_id": "default-016", "value": null}
+{"item_id": "default-021", "value": "0"}
+{"item_id": "default-022", "value": "warning"}
+{"item_id": "default_change-001", "value": "2 9.6.0"}
+{"item_id": "default_change-003", "value": "128 19.0"}
+{"item_id": "default_change-004", "value": "0.9 14.0"}
+{"item_id": "default_change-005", "value": "2048 17.0"}
+{"item_id": "default_change-008", "value": "10 10.0"}
+{"item_id": "default_change-009", "value": "10 10.0"}
+{"item_id": "code_by_condition-002", "value": null}
+{"item_id": "code_by_condition-004", "value": null}
+{"item_id": "code_by_condition-007", "value": null}
+{"item_id": "code_by_condition-011", "value": null}
+{"item_id": "code_by_condition-013", "value": null}
+{"item_id": "code_by_condition-015", "value": null}
+{"item_id": "condition_by_code-006", "value": null}
+{"item_id": "condition_by_code-012", "value": null}
+{"item_id": "unknown_subject-003", "value": null}
+{"item_id": "unknown_subject-008", "value": null}
+{"item_id": "unknown_subject-009", "value": null}
+{"item_id": "unknown_subject-012", "value": null}
+{"item_id": "unknown_subject-014", "value": null}
+{"item_id": "version_not_covered-005", "value": null}
+{"item_id": "version_not_covered-009", "value": null}
+{"item_id": "changed_in_gap-001", "value": null}
