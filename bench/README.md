@@ -58,8 +58,8 @@ defined for PG-Doctor only.
 
 | System | Value accuracy | Strict accuracy | Abstention recall |
 |---|---|---|---|
-| PG-Doctor `7b3a45d` | 0.857 [0.795, 0.920] | 0.848 [0.786, 0.911] | 1.000 |
-| PG-Doctor `3a810ff` | 0.830 [0.759, 0.902] | 0.812 [0.741, 0.884] | 0.926 |
+| PG-Doctor `040417f` | 0.857 [0.795, 0.920] | 0.848 [0.786, 0.911] | 1.000 |
+| PG-Doctor `1b92164` | 0.830 [0.759, 0.902] | 0.812 [0.741, 0.884] | 0.926 |
 | Text RAG (BM25, same sources) | 0.643 [0.554, 0.732] | n/a | 0.630 |
 | Version-filtered RAG | 0.580 [0.491, 0.670] | n/a | 0.963 |
 | Closed-book | 0.321 [0.241, 0.411] | n/a | 0.000 |
@@ -71,7 +71,7 @@ p_holm = 0.7. With `gemma-4-12b`: PG-Doctor 0.929 value / 0.902 strict,
 version-filtered RAG 0.580, text RAG 0.536, closed-book 0.125.
 
 Strict accuracy (grounded on gold evidence and value-correct) is defined for
-PG-Doctor only. PG-Doctor `7b3a45d` vs each baseline: exact McNemar,
+PG-Doctor only. PG-Doctor `040417f` vs each baseline: exact McNemar,
 Holm-corrected p ≤ 0.00036.
 Per-kind results, error analysis and the dev tuning history:
 `docs/research/EXPERIMENTS.md`.
@@ -135,7 +135,7 @@ Limitations of v2:
   gold value (checked).
 - Rewrites were read in samples, not all verified by hand.
 
-Results (run once, `qwen3.5-9b-long`, agent at `d5ae902`): PG-Doctor value and
+Results (run once, `qwen3.5-9b-long`, agent at `0c8b049`): PG-Doctor value and
 strict accuracy 0.921 [0.871, 0.964], abstention recall 1.000, no wrong
 answers among the 129 answered; text RAG 0.550, version-filtered RAG 0.550,
 closed-book 0.336 (Holm-corrected p ≤ 2.7e-10 against each). Details in
@@ -145,10 +145,10 @@ closed-book 0.336 (Holm-corrected p ≤ 2.7e-10 against each). Details in
 ## Graph version the item sets belong to
 
 v1 and v2 were generated from, and run against, the graph built from the
-21-release manifest (`data/releases.json` as of commit `2540bc4`). The
+21-release manifest (`data/releases.json` as of commit `8882b6d`). The
 manifest later gained 36 minor releases chosen by the release notes (ADR-0008).
 Facts at the releases read before are unchanged, but the generator samples
 from whatever releases are pinned, and some intervals that were uncertain are
 now known. To regenerate the sets or rerun them, build the graph from that
-manifest: `git show 2540bc4:data/releases.json > /tmp/releases.json`, then
+manifest: `git show 8882b6d:data/releases.json > /tmp/releases.json`, then
 `python -m pgdoctor.build --manifest /tmp/releases.json`.
